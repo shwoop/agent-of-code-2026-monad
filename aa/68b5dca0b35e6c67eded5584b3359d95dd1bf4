@@ -1,0 +1,31 @@
+.github/workflows/agent.yml
+  s_a256fae74b89b1::t_a53b951c55bf0a 3-6,10-18,25-26,28,33-37,41-44,46-49,51-58,60-71,73-97,99-112,115-124
+  s_a256fae74b89b1::t_fdbdb62004dbe4 59,113-114
+.github/workflows/revise.yml
+  s_a256fae74b89b1::t_1b06b71597bfe5 1-12,17-82,84-95,98-109
+  s_a256fae74b89b1::t_7ace4c3ae8e3a5 13-16,83
+  s_a256fae74b89b1::t_d7505ffced6bec 96-97
+scripts/collect-feedback.sh
+  s_a256fae74b89b1::t_43e02ab46aac0d 1-54
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_15df51b0030afb 30,36,166-185,190-198,200-209
+  s_a256fae74b89b1::t_c56aab2cfb2a3e 232-249,259-266,271,368-370
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_7646cdd8e67568 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aa68b5dca0b35e6c67eded5584b3359d95dd1bf4",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+.github/workflows/agent.yml
+  s_d50a8e3ae42919::t_ff75c998267d94 107-108,117-118,123,128-129,158-159
+  s_d50a8e3ae42919::t_2f860bff193561 59-63,71-73,75,98-106,109-116,119-122,124-127,130-132,135-136,139,142-146,156-157,161-166,170,173
+.github/workflows/image.yml
+  s_d50a8e3ae42919::t_8cc37675ee0df0 33-41,50-51
+scripts/agent-run.sh
+  s_d50a8e3ae42919::t_c3321e4de9fbda 350-356
+infra/Dockerfile
+  s_d50a8e3ae42919::t_1ebbf4a3e8f7dd 10-13
+  s_d50a8e3ae42919::t_89f376483ee5f0 4-5,33-46,65-69,74-86,88-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a51051e706bf95f4fc6a33a38e9c1c7375e484dc",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_d50a8e3ae42919": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a26155-8f77-7448-ad36-006432a654a3",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+docs/runbook.md
+  s_a256fae74b89b1::t_1ca370a4a6a07f 77-85
+scripts/fetch-puzzle.sh
+  s_a256fae74b89b1::t_001e2e9db3afa0 49-52
+  s_a256fae74b89b1::t_6f392150675aee 1-48,53-96
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_c50797be7721bb 9,267-273,277,279,283-296,449-457
+.gitignore
+  s_a256fae74b89b1::t_a02b50336f90c1 20-24
+scripts/scrub-fixtures.sh
+  s_a256fae74b89b1::t_a02b50336f90c1 1-55
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_1ca370a4a6a07f 25-27
+docs/PI-RUNNER.md
+  s_a256fae74b89b1::t_1ca370a4a6a07f 35
+README.md
+  s_a256fae74b89b1::t_1ca370a4a6a07f 70,100-111
+scripts/parse-issue.sh
+  s_a256fae74b89b1::t_09f0c138fc74a8 277-295
+  s_a256fae74b89b1::t_007ddf83972b7d 142-163,167-169,219,222-226,241-242,253-254
+.github/ISSUE_TEMPLATE/day.yml
+  s_a256fae74b89b1::t_2bd9883d01877e 11-14,16-17,46-53
+  s_a256fae74b89b1::t_a5428efca35e2c 54-55
+docs/fixtures/issue-redacted-day09.md
+  s_a256fae74b89b1::t_8c3e9fae7078e7 1-15
+docs/ARCHITECTURE.md
+  s_a256fae74b89b1::t_1ca370a4a6a07f 52-53,134-136
+docs/PLAN.md
+  s_a256fae74b89b1::t_1ab2b8c14d02c9 198-204,244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b46a49a71e23839da63a59d7bb66fdfec4b8a6d",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
