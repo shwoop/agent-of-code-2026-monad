@@ -1,0 +1,30 @@
+scripts/jev-triage.mjs
+  s_a256fae74b89b1::t_c6e0bcd06e65c7 4-8,12-13,17-18,39,41,46,51,59,63-67,72-76,99,101-102,106-112,115-120
+docs/ARCHITECTURE.md
+  s_a256fae74b89b1::t_5462be36a1336d 129-130
+docs/IMPLEMENTATION.md
+  s_a256fae74b89b1::t_0a78b321df6372 484-486,514
+docs/PLAN.md
+  s_a256fae74b89b1::t_91b7e2757804c5 633-634,636,638-643,645-665,735-736
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "943ee3878499281f796d2e3dfe3e4d17b8b14c56",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
