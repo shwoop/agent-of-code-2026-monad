@@ -1,0 +1,54 @@
+.gitignore
+  s_a256fae74b89b1::t_3f531a16f93500 1-19
+docs/IMPLEMENTATION.md
+  s_a256fae74b89b1::t_05893370383607 92,94-95
+src/Aoc/Days/Day01.hs
+  s_a256fae74b89b1::t_cf14ab9182185e 1-21
+src/Aoc/Day.hs
+  s_a256fae74b89b1::t_db7dc8700dc3b4 1-23
+test/Spec.hs
+  s_a256fae74b89b1::t_23d56da4e69ce4 18
+  s_a256fae74b89b1::t_604fde1a82434e 1-17,19-110
+aoc2026.cabal
+  s_a256fae74b89b1::t_d0c62add0235bf 42
+  s_a256fae74b89b1::t_77f2e15bfeeaef 54
+  s_a256fae74b89b1::t_f2ccc9be02ad3e 1-41,43-53,55-58
+README.md
+  s_a256fae74b89b1::t_05893370383607 14-15
+  s_a256fae74b89b1::t_45ddfa757427a6 1-13,16-29
+test/days/day01/sample.txt
+  s_a256fae74b89b1::t_073f808392557e 1-5
+src/Aoc/Input.hs
+  s_a256fae74b89b1::t_1dfa717af197cd 1-68
+test/RegistrySpec.hs
+  s_a256fae74b89b1::t_85d844b02b202a 10
+  s_a256fae74b89b1::t_4805ba71d9f938 13,15,46-55
+  s_a256fae74b89b1::t_b7ac45ac5281f3 21,28
+  s_a256fae74b89b1::t_34db5e8497b272 1-9,11-12,14,16-20,22-27,29-45,56-90
+cabal.project
+  s_a256fae74b89b1::t_f1a6b0cb89f5c2 1-2
+test/days/day01/expected.txt
+  s_a256fae74b89b1::t_edcd84a036aae7 1-2
+app/Main.hs
+  s_a256fae74b89b1::t_645001049ba8ec 1-8,10-27,29-68
+  s_a256fae74b89b1::t_cd62201ba0d1be 9,28
+src/Aoc/Days.hs
+  s_a256fae74b89b1::t_7729a77cf99d7e 1-6,8-14,17-23
+  s_a256fae74b89b1::t_6319a505d0f0f6 7,15-16,24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3509c8e76e28f2172d1f7121a34094b5b35a5ac1",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_ef8cf227b5cf1c 92-93
+docs/IMPLEMENTATION.md
+  s_a256fae74b89b1::t_ef8cf227b5cf1c 193
+docs/PLAN.md
+  s_a256fae74b89b1::t_ef8cf227b5cf1c 236,238-239,241-247,426-427
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_5532d5c2b1fd66 191-194,217,221-229,233-237
+  s_a256fae74b89b1::t_c27123096e326c 10-16,247-249,251,267-268,334-335,353-354,372-373,392-393,442-443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a184aabcc1393012ae761e29383efd948b7d859a",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
