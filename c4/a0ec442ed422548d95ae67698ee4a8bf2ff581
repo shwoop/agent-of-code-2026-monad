@@ -1,0 +1,25 @@
+.github/workflows/image.yml
+  s_a256fae74b89b1::t_9a65dc89187f13 30-34,43-44
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_b012f5536558b2 111-131
+docs/PI-RUNNER.md
+  s_a256fae74b89b1::t_67580112c52308 50-72,93-108,160-178
+docs/runbook.md
+  s_a256fae74b89b1::t_991af5516d8d1c 35-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c4a0ec442ed422548d95ae67698ee4a8bf2ff581",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

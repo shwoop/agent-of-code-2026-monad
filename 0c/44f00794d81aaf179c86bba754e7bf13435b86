@@ -1,0 +1,20 @@
+answers/day08-part1.age
+  h_b23a6a8439c0dd 1-6
+aoc2026.cabal
+  h_b23a6a8439c0dd 34
+src/Aoc/Days.hs
+  h_b23a6a8439c0dd 17,30
+src/Aoc/Days/Day08.hs
+  h_b23a6a8439c0dd 1-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0c44f00794d81aaf179c86bba754e7bf13435b86",
+  "prompts": {},
+  "humans": {
+    "h_b23a6a8439c0dd": {
+      "author": "unknown"
+    }
+  }
+}

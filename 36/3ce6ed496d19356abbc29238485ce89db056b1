@@ -1,0 +1,20 @@
+scripts/parse-issue.sh
+  s_a256fae74b89b1::t_73f656c5043f89 149-150,152,154-169
+  s_a256fae74b89b1::t_349b5b73dd847c 117-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "363ce6ed496d19356abbc29238485ce89db056b1",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
