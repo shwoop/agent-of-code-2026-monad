@@ -1,0 +1,24 @@
+scripts/requeue-issue.sh
+  s_a256fae74b89b1::t_93648ed9d7ba00 1-35,37-44
+  s_a256fae74b89b1::t_389976f32149d3 36
+scripts/check-surface.sh
+  s_a256fae74b89b1::t_df080657eabd65 46-48
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_0c5a07b8c8d12d 278
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "289f53ede2f34db2cc413a3a201351063fd80a71",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
