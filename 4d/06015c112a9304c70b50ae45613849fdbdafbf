@@ -1,0 +1,35 @@
+test/days/day07/sample.txt
+  s_a256fae74b89b1::t_b66c09c15e6e66 1-5
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_8afada2c2e1e8f 362-379,381-404
+  s_a256fae74b89b1::t_cee1ae79a46e85 68-74
+src/Aoc/Days/Day07.hs
+  s_a256fae74b89b1::t_b66c09c15e6e66 1-22
+src/Aoc/Days.hs
+  s_a256fae74b89b1::t_b66c09c15e6e66 13,22
+test/days/day07/expected.txt
+  s_a256fae74b89b1::t_b66c09c15e6e66 1-2
+aoc2026.cabal
+  s_a256fae74b89b1::t_b66c09c15e6e66 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4d06015c112a9304c70b50ae45613849fdbdafbf",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

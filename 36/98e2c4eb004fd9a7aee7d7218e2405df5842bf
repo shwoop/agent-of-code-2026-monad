@@ -1,0 +1,25 @@
+docs/PLAN.md
+  s_a256fae74b89b1::t_3e73694180c130 199-201
+.github/ISSUE_TEMPLATE/day.yml
+  s_a256fae74b89b1::t_5accea57b4b844 11-14,16-18,44
+docs/runbook.md
+  s_a256fae74b89b1::t_3e73694180c130 83-85
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_3e73694180c130 25-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3698e2c4eb004fd9a7aee7d7218e2405df5842bf",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

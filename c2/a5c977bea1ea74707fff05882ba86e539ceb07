@@ -1,0 +1,48 @@
+README.md
+  s_e8e5e36d38f4b6::t_02be626bea9864 45-47,66-77,88
+.github/workflows/agent.yml
+  s_e8e5e36d38f4b6::t_7039e543176293 11-12,147-148
+  s_e8e5e36d38f4b6::t_5bdba75005534b 51-55,142,149-159
+docs/PI-RUNNER.md
+  s_e8e5e36d38f4b6::t_2b763719db58b9 52-53,55-57,59-61,63-64,66-67
+docs/PLAN.md
+  s_e8e5e36d38f4b6::t_f3cf461be7fca0 23,222,501,541,543-544,741-742
+docs/IMPLEMENTATION.md
+  s_e8e5e36d38f4b6::t_41d7a1c6814f19 447
+  s_e8e5e36d38f4b6::t_6c10c86cc2c2bb 24,126-127,129,239-240
+.env.example
+  s_e8e5e36d38f4b6::t_3a14e519e038ee 21,23
+docs/runs/m2-retro.md
+  s_e8e5e36d38f4b6::t_f80dc9f9d949b6 55-59
+.github/workflows/ci.yml
+  s_e8e5e36d38f4b6::t_28abaeda27defb 27-29
+docs/GITHUB_SETUP.md
+  s_e8e5e36d38f4b6::t_5e128a646d9673 10-11
+scripts/select-model.sh
+  s_e8e5e36d38f4b6::t_66210100b71939 1-55
+scripts/agent-run.sh
+  s_e8e5e36d38f4b6::t_cf25c9c3f313f3 331-334
+scripts/test-select-model.sh
+  s_e8e5e36d38f4b6::t_4b675615066381 1-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c2a5c977bea1ea74707fff05882ba86e539ceb07",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e8e5e36d38f4b6": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25743-9d28-71d0-b48d-52770b4c147e",
+        "model": "hy4-flash"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

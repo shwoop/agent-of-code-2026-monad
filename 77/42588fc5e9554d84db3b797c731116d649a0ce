@@ -1,0 +1,25 @@
+scripts/new-day.sh
+  s_a256fae74b89b1::t_a8ffd48c1fe47f 11
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_a8ffd48c1fe47f 55-62,157,232,246,261,318-321,323-325,327,331,380,404
+scripts/check-surface.sh
+  s_a256fae74b89b1::t_a8ffd48c1fe47f 14
+scripts/fetch-input.sh
+  s_a256fae74b89b1::t_a8ffd48c1fe47f 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7742588fc5e9554d84db3b797c731116d649a0ce",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
