@@ -1,0 +1,19 @@
+docs/PLAN.md
+  s_a256fae74b89b1::t_c6adef8bf57196 7-9,694,696-719
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5ecb0b11db55d3a305532d11db31228865d9606b",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

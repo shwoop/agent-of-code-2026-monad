@@ -1,0 +1,26 @@
+.github/workflows/agent.yml
+  s_e1773597cbe739::t_4681df0228aaa9 122,124-126,133
+.github/workflows/ci.yml
+  s_e1773597cbe739::t_51bbe826cca7fd 58,60-66,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b60e8cee4b9183945b1bc4be45ec4e52cf2cdd8",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e1773597cbe739": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25c15-96d2-7448-ad36-0063336cf74b",
+        "model": "muse-ember-1.1:free"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+.github/workflows/git-ai.yaml
+  s_a256fae74b89b1::t_bbbaa3e928e74b 1-2,11-13,21,23-24,30-33
+  s_a256fae74b89b1::t_b3f17a09d67c98 3-10,14-20,22,25-29,34
+.github/workflows/agent.yml
+  s_a256fae74b89b1::t_2d3f692ef52c2a 70-81
+docs/PLAN.md
+  s_a256fae74b89b1::t_371c5896fc0057 592-593,595,597-600,602,604-610,612-627
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8ad552f25fe6db15561a545d28fb31c0db583ae3",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

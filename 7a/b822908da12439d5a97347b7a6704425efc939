@@ -1,0 +1,33 @@
+.github/workflows/agent.yml
+  s_a256fae74b89b1::t_5da0560d672fea 132-133,135-136,138-144
+  s_a256fae74b89b1::t_73de9bb2661457 3-12,19,25-29,36-39,45,48-49,83-85,121-126,128-129,134,137,163-164,175
+  s_a256fae74b89b1::t_6df300273e7670 130-131,162
+  s_a256fae74b89b1::t_d8455978338766 127,170
+docs/IMPLEMENTATION.md
+  s_a256fae74b89b1::t_f5f160ab9ed494 284
+  s_a256fae74b89b1::t_9fb957360b1dab 467-468
+docs/runbook.md
+  s_a256fae74b89b1::t_9fb957360b1dab 118-136
+docs/PLAN.md
+  s_a256fae74b89b1::t_f5f160ab9ed494 112,215,280,693
+  s_a256fae74b89b1::t_9fb957360b1dab 419
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_9fb957360b1dab 87,89,95-97
+  s_a256fae74b89b1::t_4baad33bb49445 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7ab822908da12439d5a97347b7a6704425efc939",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
