@@ -1,0 +1,25 @@
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_89b239a0402a68 495-497,509-514,516,582-583,585
+answers/README.md
+  s_a256fae74b89b1::t_508b55d382ac04 34-40
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_d627e6ea6d59de 41-46
+docs/runbook.md
+  s_a256fae74b89b1::t_b5c5173e739eac 99-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "98e95573506812a7c5a046e9adb9b7f41b66ebae",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+docs/ARCHITECTURE.md
+  s_6f688416ee620d::t_3bb0d5ee43d348 108-114
+.github/workflows/agent.yml
+  s_6f688416ee620d::t_ebb70d496d59a1 64-68
+  s_6f688416ee620d::t_1060f2a7a96d12 58-63,69
+.github/actionlint.yaml
+  s_6f688416ee620d::t_4917ad62d05ac8 1-6
+docs/runbook.md
+  s_6f688416ee620d::t_1229b9a353b689 24-43
+docs/GITHUB_SETUP.md
+  s_6f688416ee620d::t_00328e19e1e5c8 8-11,160-229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d24930478b605da976e12c129d997dc284f2bdd3",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_6f688416ee620d": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a27485-f6c4-72fc-a17a-4a90fb2d7c86",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
