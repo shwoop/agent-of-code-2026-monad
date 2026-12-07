@@ -262,6 +262,8 @@ fi
 turns=$(jq -rs '[.[] | select(.type == "turn_start")] | length' "$WORK/pi-events.jsonl" 2>/dev/null || printf '?')
 cost=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "assistant")
                        | (.message.usage.cost.total // 0)] | add // 0' "$WORK/pi-events.jsonl" 2>/dev/null || printf '0')
+# Floating-point totals print as 0.0014048139999999999; round for anything a human reads.
+cost=$(awk -v c="$cost" 'BEGIN { printf "%.6f", c + 0 }')
 log "agent done: turns=$turns cost=\$$cost"
 
 # --- stage 6: verify -------------------------------------------------------------------------
