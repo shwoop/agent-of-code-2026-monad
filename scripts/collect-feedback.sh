@@ -1,25 +1,38 @@
 #!/usr/bin/env bash
 # Collect what a human said about an open pull request, for a revise run.
 #
-# Only feedback newer than the branch's last commit is included: re-reading a comment that has
-# already been addressed makes the agent redo work and buries the new instruction.
+# Reads four places, because "review feedback" arrives in all of them:
+#   * reviews on the pull request        (approve / request changes / comment)
+#   * inline review comments             (attached to a file and line)
+#   * comments on the issue              (#N)
+#   * comments on the pull request       (#PR — pull requests are issues too, and this is where a
+#                                         plain `gh pr comment` lands; missing it means feedback
+#                                         silently disappears)
 #
-# usage: collect-feedback.sh ISSUE PR_NUMBER [--since ISO8601]
+# Only feedback newer than the branch's last commit is included: re-reading an addressed comment
+# makes the agent redo work and buries the new instruction.
+#
+# usage: collect-feedback.sh ISSUE PR [--since ISO8601]
 set -euo pipefail
 
 issue="${1:?usage: collect-feedback.sh ISSUE PR}"
 pr="${2:?usage: collect-feedback.sh ISSUE PR}"
 since=''
-while [ $# -gt 2 ]; do
-  case "${3:-}" in
-    --since) since="${4:-}"; shift 2 ;;
+shift 2
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --since) since="${2:-}"; shift 2 ;;
     *) shift ;;
   esac
 done
 
 repo="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
-api_since=''
-[ -z "$since" ] || api_since="&since=$since"
+
+# ISO-8601 UTC timestamps compare lexicographically.
+newer() {
+  [ -z "$since" ] && return 0
+  [[ "$1" > "$since" || "$1" == "$since" ]]
+}
 
 emit() {
   local label="$1" body="$2"
@@ -28,27 +41,40 @@ emit() {
   printf '### %s\n\n%s\n\n' "$label" "$body"
 }
 
+query() {
+  local path="$1" filter="$2"
+  gh api "$path" --paginate --jq "$filter" 2>/dev/null || true
+}
+
 {
-  gh api "repos/$repo/pulls/$pr/reviews" --paginate \
-    --jq '.[] | "\(.user.login)\t\(.state)\t\(.submitted_at)\t\(.body)"' 2>/dev/null |
-    while IFS=$'\t' read -r user state at body; do
+  query "repos/$repo/pulls/$pr/reviews" \
+    '.[] | "\(.submitted_at // "")\t\(.state)\t\(.user.login)\t\(.body // "")"' |
+    while IFS=$'\t' read -r at state user body; do
+      newer "$at" || continue
       emit "Review ($state) by $user" "$body"
     done
 
-  gh api "repos/$repo/pulls/$pr/comments" --paginate \
-    --jq '.[] | "\(.user.login)\t\(.path)\t\(.created_at)\t\(.body)"' 2>/dev/null |
-    while IFS=$'\t' read -r user path at body; do
-      emit "Review comment on $path by $user" "$body"
+  query "repos/$repo/pulls/$pr/comments" \
+    '.[] | "\(.created_at)\t\(.path)\t\(.user.login)\t\(.body // "")"' |
+    while IFS=$'\t' read -r at path user body; do
+      newer "$at" || continue
+      emit "Inline review comment on $path by $user" "$body"
     done
 
-  gh api "repos/$repo/issues/$issue/comments$([ -n "$api_since" ] && printf '?%s' "${api_since#&}")" \
-    --paginate --jq '.[] | "\(.user.login)\t\(.created_at)\t\(.body)"' 2>/dev/null |
-    while IFS=$'\t' read -r user at body; do
-      # Skip the harness's own run comments: they are status, not instructions.
-      case "$body" in
-        'Claimed by run '*|'Pull request: '*|'Requeued by a human.'*) continue ;;
-        'The agent could not produce a pull request'*) continue ;;
-      esac
-      emit "Issue comment by $user" "$body"
-    done
+  for number in "$issue" "$pr"; do
+    [ "$number" = "$pr" ] && [ "$number" = "$issue" ] && continue
+    url="repos/$repo/issues/$number/comments"
+    [ -z "$since" ] || url="$url?since=$since"
+    query "$url" \
+      '.[] | "\(.created_at)\t\(.user.login)\t\(.body // "")"' |
+      while IFS=$'\t' read -r at user body; do
+        newer "$at" || continue
+        # Skip the harness's own status comments: they are not instructions.
+        case "$body" in
+          'Claimed by run '*|'Pull request: '*|'Requeued by a human.'*) continue ;;
+          'The agent could not produce a pull request'*) continue ;;
+        esac
+        emit "Comment on #$number by $user" "$body"
+      done
+  done
 } | awk 'BEGIN { blank = 0 } /^$/ { if (blank < 1) print; blank++ ; next } { blank = 0; print }'

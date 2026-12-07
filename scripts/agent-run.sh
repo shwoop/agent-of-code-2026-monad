@@ -267,8 +267,12 @@ if [ "$REVISE" = 1 ]; then
       cat "$WORK/feedback.md"
     } >>"$WORK/brief.md"
     log "feedback collected: $(wc -l <"$WORK/feedback.md" | tr -d ' ') line(s)"
+  elif [ "${AOC_REVISE_ANYWAY:-0}" != 1 ]; then
+    # Nothing to act on. Failing here, instead of starting a model that would correctly decide
+    # there is no work, is the cheapest guard available; AOC_REVISE_ANYWAY=1 overrides it.
+    fail 'no reviewer feedback newer than the last commit; comment on the PR, then requeue'
   else
-    log 'no reviewer feedback newer than the last commit'
+    log 'no reviewer feedback, continuing anyway (AOC_REVISE_ANYWAY=1)'
   fi
 fi
 
@@ -502,6 +506,9 @@ fi
 # --- stage 11: report ------------------------------------------------------------------------
 stage 11 report
 log "done: day $day part $part, turns=$turns, cost=\$$cost"
+if [ "$mode" = local ]; then
+  log "worktree left on $branch; \`git switch -\` returns to where you started"
+fi
 if [ -n "$from_file" ]; then
   log 'fixture run: no GitHub mutations were performed'
 fi
