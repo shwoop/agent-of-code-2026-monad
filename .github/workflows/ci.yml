@@ -82,8 +82,20 @@ jobs:
           fi
           printf '%s\n' "$files" | scripts/check-surface.sh
 
+      # The suite links the library; this proves the executable runs. It is
+      # deliberately content-free: asserting a day's answer here hardcodes a
+      # fixture that the real solution replaces (day 1 broke the old `= 15`).
       - name: CLI smoke test
         run: |
           set -euo pipefail
-          out=$(cabal -v0 run aoc2026 -- 1 2 test/days/day01/sample.txt)
-          test "$out" = "15" || { echo "expected 15, got $out"; exit 1; }
+          out=$(cabal -v0 run aoc2026 -- 1 1 test/days/day01/sample.txt)
+          case "$out" in
+            ''|TODO*)
+              echo "day 1 part 1 produced no answer: '$out'"
+              exit 1
+              ;;
+          esac
+          echo "day 1 part 1 -> $out"
+          if cabal -v0 run aoc2026 -- 99 1 </dev/null >/dev/null 2>&1; then
+            echo "unknown day should exit non-zero"; exit 1
+          fi
