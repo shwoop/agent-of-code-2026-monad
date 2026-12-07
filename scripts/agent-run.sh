@@ -162,6 +162,27 @@ with_timeout() {
   fi
 }
 
+# --- remote access ---------------------------------------------------------------------------
+# The checkout has no stored credentials (persist-credentials: false, deliberately: the agent gets a
+# shell in this tree). In CI every fetch and push therefore has to carry the token in a one-shot URL,
+# and fetch has to be told the ref to update, because a URL is not a remote with tracking refs.
+REMOTE_URL="origin"
+if [ -n "${AOC_PUSH_TOKEN:-}" ]; then
+  if [ -z "${GITHUB_REPOSITORY:-}" ]; then
+    fail 'AOC_PUSH_TOKEN is set but GITHUB_REPOSITORY is not'
+  fi
+  REMOTE_URL="https://x-access-token:${AOC_PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+fi
+
+# fetch_ref <remote-ref> <local-tracking-ref>
+fetch_ref() {
+  if ! git fetch --quiet "$REMOTE_URL" "$1:$2" 2>>"$LOG"; then
+    log 'fetch failed; last lines of the git error:'
+    tail -n 10 "$LOG" | sed 's/^/  /' | tee -a "$LOG" >&2
+    return 1
+  fi
+}
+
 # --- stage 0: parse --------------------------------------------------------------------------
 stage 0 parse
 parse_args=(--work "$WORK")
@@ -218,7 +239,7 @@ if [ "$REVISE" = 1 ]; then
   [ -n "$pr_json" ] || fail "no open pull request on $branch to revise"
   pr_number=$(printf '%s' "$pr_json" | jq -r .number)
   export AOC_PR="$pr_number"
-  git fetch --quiet origin "$branch"
+  fetch_ref "$branch" "refs/remotes/origin/$branch" || fail "could not fetch $branch from the remote"
   git switch --quiet --force-create "$branch" "origin/$branch"
   log "revising pull request #$pr_number on $branch"
 else
@@ -229,7 +250,7 @@ else
     if [ -n "$(git status --porcelain)" ] && [ "$mode" = local ]; then
       fail 'working tree is dirty; commit or stash before running the agent'
     fi
-    git fetch --quiet origin main
+    fetch_ref main refs/remotes/origin/main || fail 'could not fetch main from the remote'
     git switch --quiet --create "$branch" origin/main
     log "created $branch from origin/main"
   fi
@@ -465,25 +486,14 @@ stage 10 pr
 if [ "$dry_run" = 1 ]; then
   log "would push $branch and open a pull request"
 else
-  # The push URL is built here, used once, and never written to .git/config: the agent had a shell
-  # in this checkout during stage 6, and a token sitting in config would be reachable to it.
-  push_target="origin"
-  if [ -n "${AOC_PUSH_TOKEN:-}" ]; then
-    if [ -z "${GITHUB_REPOSITORY:-}" ]; then
-      fail 'AOC_PUSH_TOKEN is set but GITHUB_REPOSITORY is not'
-    fi
-    push_target="https://x-access-token:${AOC_PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-  fi
-  git push --quiet "$push_target" "HEAD:refs/heads/$branch" || fail 'could not push the branch'
-  if [ -n "${AOC_PUSH_TOKEN:-}" ]; then
-    git fetch --quiet origin "$branch" 2>>"$LOG" || true
-    git branch --quiet --set-upstream-to="origin/$branch" "$branch" 2>>"$LOG" || true
-  else
+  git push --quiet "$REMOTE_URL" "HEAD:refs/heads/$branch" || fail 'could not push the branch'
+  # Upstream tracking is a convenience, not a requirement: set it only when the tracking ref exists.
+  if git rev-parse --verify --quiet "refs/remotes/origin/$branch" >/dev/null; then
     git branch --quiet --set-upstream-to="origin/$branch" "$branch" 2>>"$LOG" || true
   fi
   if command -v git-ai >/dev/null 2>&1; then
     # AI-authorship notes live in refs/notes/*, which a plain push does not send.
-    git push --quiet "$push_target" 'refs/notes/*' 2>>"$LOG" || log 'note: authorship notes not pushed'
+    git push --quiet "$REMOTE_URL" 'refs/notes/*' 2>>"$LOG" || log 'note: authorship notes not pushed'
   fi
 fi
 
