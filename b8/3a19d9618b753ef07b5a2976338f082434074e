@@ -1,0 +1,99 @@
+.github/workflows/ci.yml
+  s_a256fae74b89b1::t_8e1edf7ca03dc0 1-101
+.github/workflows/image.yml
+  s_a256fae74b89b1::t_2179a7356ea01b 1-45
+.gitignore
+  s_a256fae74b89b1::t_18b130f515aaf6 1-24
+README.md
+  s_a256fae74b89b1::t_7207c278284cd2 1-111
+aoc2026.cabal
+  s_a256fae74b89b1::t_661cf82b9abb6d 1-58
+docs/ARCHITECTURE.md
+  s_a256fae74b89b1::t_5f3fb318a03dda 1-151
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_bf24ccfc251419 1-153
+docs/IMPLEMENTATION.md
+  s_a256fae74b89b1::t_2be62f59f7d412 1-519
+docs/PI-RUNNER.md
+  s_a256fae74b89b1::t_50f051659fb2bb 1-197
+docs/PLAN.md
+  s_a256fae74b89b1::t_13a31c334395db 1-742
+docs/fixtures/issue-bad-answers.md
+  s_a256fae74b89b1::t_60815bb39a3fdf 1-21
+docs/fixtures/issue-good-day07.md
+  s_a256fae74b89b1::t_3747cf283927d6 1-36
+docs/fixtures/issue-missing-day.md
+  s_a256fae74b89b1::t_516a24e03a6b4f 1-17
+docs/fixtures/issue-part2-missing.md
+  s_a256fae74b89b1::t_5c89cf43f00264 1-21
+docs/fixtures/issue-samples.md
+  s_a256fae74b89b1::t_ac2f89cf1535c2 1-140
+docs/runbook.md
+  s_a256fae74b89b1::t_596b36f9862a63 1-175
+docs/runs/m2-retro.md
+  s_a256fae74b89b1::t_ec21bb0b03c544 1-57
+infra/Dockerfile
+  s_a256fae74b89b1::t_34bf7bb428f460 1-47
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_94dca08b3a53ec 1-620
+scripts/allowed-paths.txt
+  s_a256fae74b89b1::t_f7eb91ded0a848 1-14
+scripts/check-surface.sh
+  s_a256fae74b89b1::t_2427269dd775c3 1-69
+scripts/collect-feedback.sh
+  s_a256fae74b89b1::t_adbf63c2141e52 1-80
+scripts/fetch-input.sh
+  s_a256fae74b89b1::t_fe0b00b67a88a1 1-56
+scripts/fetch-puzzle.sh
+  s_a256fae74b89b1::t_72d00a09435b82 1-96
+scripts/langfuse-link.sh
+  s_a256fae74b89b1::t_400e1d2914d0f2 1-47
+scripts/new-day.sh
+  s_a256fae74b89b1::t_3199895a662a94 1-117
+scripts/parse-issue.sh
+  s_a256fae74b89b1::t_e2e5eb93be97ab 1-301
+scripts/record-answers.sh
+  s_a256fae74b89b1::t_5e97f9f5fd8c01 1-54
+scripts/requeue-issue.sh
+  s_a256fae74b89b1::t_f5323a5b06bba3 1-44
+scripts/scrub-fixtures.sh
+  s_a256fae74b89b1::t_57eef623f11d89 1-55
+scripts/setup-labels.sh
+  s_a256fae74b89b1::t_5a8f2c63827cc1 1-32
+src/Aoc/Days.hs
+  s_a256fae74b89b1::t_d757d85745af81 1-24
+src/Aoc/Days/Day01.hs
+  s_a256fae74b89b1::t_ad04e3eb7ab0be 1-32
+.env.example
+  s_a256fae74b89b1::t_236add88b5e862 1-27
+.github/ISSUE_TEMPLATE/day.yml
+  s_a256fae74b89b1::t_c738c4059df9e4 1-55
+.github/workflows/agent.yml
+  s_a256fae74b89b1::t_b20074b473f569 1-190
+.github/workflows/git-ai.yaml
+  s_a256fae74b89b1::t_c3ba32ef01944e 1-34
+.pi/AGENTS.md
+  s_a256fae74b89b1::t_aa9e29a2adf618 1-61
+answers/README.md
+  s_a256fae74b89b1::t_2cecffba1ea601 1-36
+docs/fixtures/issue-redacted-day09.md
+  s_a256fae74b89b1::t_7e42e3748a2829 1-15
+scripts/jev-triage.mjs
+  s_a256fae74b89b1::t_53545bfd9f3ce7 1-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b83a19d9618b753ef07b5a2976338f082434074e",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
