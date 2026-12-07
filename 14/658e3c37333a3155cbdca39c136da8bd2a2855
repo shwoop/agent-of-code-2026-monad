@@ -1,0 +1,19 @@
+src/Aoc/Days/Day07.hs
+  s_031cb923b5cd6b::t_28137a5641e788 1,21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "14658e3c37333a3155cbdca39c136da8bd2a2855",
+  "prompts": {},
+  "sessions": {
+    "s_031cb923b5cd6b": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "aoc-1",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
