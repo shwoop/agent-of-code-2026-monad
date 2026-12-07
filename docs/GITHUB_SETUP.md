@@ -151,3 +151,19 @@ Docker today. `image.yml` is manual-dispatch only, and it caches layers with
 `cache-from/cache-to: type=gha`, so bumping the pi version rebuilds in seconds instead of re-running the
 20-minute ghcup/GHC install. Pushing to GHCR costs no Actions minutes; pulling a pinned tag costs a few
 seconds on the runner, which is less than the toolchain setup it replaces.
+
+## 8. Publishing, and what must not be pushed
+
+Before flipping visibility, three things leak puzzle text or answers through places that are not the
+git tree:
+
+1. **Artifacts** hold `brief.md` (the statement) and answer output. Delete them:
+   `for id in $(gh api repos/:owner/:repo/actions/artifacts --jq '.artifacts[].id'); do gh api -X DELETE repos/:owner/:repo/actions/artifacts/$id; done`
+2. **Pushed git-ai notes** (`refs/notes/ai`) contain prompts. The runner now keeps them local unless
+   `AOC_PUSH_NOTES=1`; delete any that are already on the remote with
+   `git push origin :refs/notes/ai :refs/notes/ai-remote/origin`.
+3. **Issues and pull requests** are not git. A pasted statement, or a pull request diff that adds a
+   sample fixture, stays readable on a public repository forever.
+
+The run log no longer contains answer values when `AOC_ANSWER_RECIPIENT` is set, because a public
+repository's workflow logs are readable by anyone.

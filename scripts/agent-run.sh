@@ -484,7 +484,11 @@ for p in 1 2; do
   printf -- '- part %s: `%s`  (sample: `%s`)\n' "$p" "$real" "$sample" >>"$answers_md"
   printf 'part %s: %s   (sample: %s)\n' "$p" "$real" "$sample" >>"$answers_plain"
 done
-cat "$answers_md" >>"$LOG"
+if [ "${AOC_ANSWER_RECIPIENT:-}" = '' ]; then
+  cat "$answers_md" >>"$LOG"
+else
+  log 'answers withheld from the log (encrypted mode)'
+fi
 
 # Where the answers go: ciphertext in the repository when a recipient is configured, otherwise the
 # pull request body. A public repository should always take the first path.
@@ -533,8 +537,14 @@ else
     git branch --quiet --set-upstream-to="origin/$branch" "$branch" 2>>"$LOG" || true
   fi
   if command -v git-ai >/dev/null 2>&1; then
-    # AI-authorship notes live in refs/notes/*, which a plain push does not send.
-    git push --quiet "$REMOTE_URL" 'refs/notes/*' 2>>"$LOG" || log 'note: authorship notes not pushed'
+    # AI-authorship notes live in refs/notes/*, which a plain push does not send -- and they contain
+    # prompts, so on a repository that may be public they stay local unless explicitly opted in.
+    if [ "${AOC_PUSH_NOTES:-0}" = 1 ]; then
+      git push --quiet "$REMOTE_URL" 'refs/notes/*' 2>>"$LOG" \
+        || log 'note: authorship notes not pushed'
+    else
+      log 'authorship notes kept local (AOC_PUSH_NOTES != 1)'
+    fi
   fi
 fi
 
