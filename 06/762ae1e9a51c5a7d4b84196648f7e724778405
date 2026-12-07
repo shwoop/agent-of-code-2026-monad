@@ -1,0 +1,39 @@
+.pi/settings.json
+  s_a256fae74b89b1::t_43bbae219b97bc 1-9
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_445119978b26fc 4-15,18-20,54-69,71-72,88,101-106,133-141,145-146,158-159,178-377
+.pi/AGENTS.md
+  s_a256fae74b89b1::t_c61d1ececcd03c 1-61
+src/Aoc/Days.hs
+  s_a256fae74b89b1::t_4f453a7530d497 3-5,13
+.env.example
+  s_a256fae74b89b1::t_b48ec78d0d31b6 1-27
+scripts/check-surface.sh
+  s_a256fae74b89b1::t_d16121908a62f6 1-62,64-67
+  s_a256fae74b89b1::t_d8154aeda8394a 63
+scripts/new-day.sh
+  s_a256fae74b89b1::t_b84671e46f37a8 33-35,44,46-47,49-50,56-58,63-65,73,77-83,85-90,92-94,97
+  s_a256fae74b89b1::t_d94ae8591f0806 1-32,36-40,42-43,45,48,51-55,59-62,66-72,74-76,84,91,95-96
+  s_a256fae74b89b1::t_5e417097a78419 41
+  s_a256fae74b89b1::t_9e9a55a77fe2e3 98-117
+scripts/allowed-paths.txt
+  s_a256fae74b89b1::t_a131dd69d33ee1 1-13
+scripts/fetch-input.sh
+  s_a256fae74b89b1::t_b982e731ae34d4 1-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "06762ae1e9a51c5a7d4b84196648f7e724778405",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
