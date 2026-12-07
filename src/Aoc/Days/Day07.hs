@@ -1,22 +1,23 @@
--- | Day 07.
+-- | Day 07 — line count and numeric sum.
 --
--- TODO: 3-6 lines on the approach, and the complexity of each part.
---
--- The contract: parse the input with the helpers in "Aoc.Input", then walk the parsed structure
--- once per part. Keep both parts total functions -- return an answer for every input rather than
--- reaching for head/fromJust. Replace the "TODO" placeholders below.
+-- The input is one value per line: read it with "Aoc.Input" helpers and walk it twice.
+-- 'part1' counts the non-empty lines; 'part2' sums every integer appearing in the text.
+-- Both are total: empty or garbage input yields @0@ rather than an exception.
+-- Each part is a single pass over the input, O(n) time in its length and O(1) extra space
+-- (the sum is accumulated strictly, the line list is consumed lazily).
 module Aoc.Days.Day07
   ( day
   ) where
 
 import Aoc.Day (Answer, Day (..))
+import Aoc.Input (digits, lines')
 import Data.Text (Text)
 
 day :: Day
 day = Day {dayNumber = 7, dayPart1 = part1, dayPart2 = part2}
 
 part1 :: Text -> Answer
-part1 _input = "TODO"
+part1 = show . length . lines'
 
 part2 :: Text -> Answer
-part2 _input = "TODO"
+part2 = show . sum . digits
