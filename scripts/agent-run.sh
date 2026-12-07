@@ -46,6 +46,7 @@ done
 [ -n "$issue" ] || { printf 'usage: agent-run.sh ISSUE [ci|local] [--dry-run]\n' >&2; exit 2; }
 [ -z "$from_file" ] || dry_run=1
 
+START_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || printf '')
 RUN_ID=${GITHUB_RUN_ID:-"local-$(date +%Y%m%dT%H%M%S)"}
 WORK=${AOC_WORK_ROOT:-/tmp/aoc}/$issue
 mkdir -p "$WORK"
@@ -140,6 +141,17 @@ on_error() {
   fail "unexpected error in stage ${AOC_STAGE:-?} (${AOC_STAGE_NAME:-?}) while running: ${BASH_COMMAND} (exit $code)"
 }
 trap on_error ERR
+
+# epoch -> ISO-8601 UTC. `git log --format=%cI` keeps the committer's own offset (+01:00), and
+# GitHub's timestamps are UTC with a Z, so string comparison across the two silently fails.
+to_utc_iso() {
+  local epoch="$1"
+  if date -u -r 0 +%s >/dev/null 2>&1; then
+    date -u -r "$epoch" +%Y-%m-%dT%H:%M:%SZ
+  else
+    date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ
+  fi
+}
 
 # `timeout` is coreutils, absent on macOS by default.
 with_timeout() {
@@ -257,7 +269,7 @@ fi
 # needing an open pull request to collect feedback from.
 if [ "$REVISE" = 1 ]; then
   stage 5 feedback
-  since=$(git log -1 --format=%cI)
+  since=$(to_utc_iso "$(git log -1 --format=%ct)")
   "$HELPERS/collect-feedback.sh" "$issue" "$pr_number" --since "$since" >"$WORK/feedback.md" 2>>"$LOG" ||
     log 'could not collect feedback; continuing with the existing brief'
   if [ -s "$WORK/feedback.md" ]; then
@@ -506,8 +518,14 @@ fi
 # --- stage 11: report ------------------------------------------------------------------------
 stage 11 report
 log "done: day $day part $part, turns=$turns, cost=\$$cost"
-if [ "$mode" = local ]; then
-  log "worktree left on $branch; \`git switch -\` returns to where you started"
+if [ "$mode" = local ] && [ -n "$START_BRANCH" ] && [ "$START_BRANCH" != "$branch" ]; then
+  # A run works on the day branch; put a local operator back where they started so the next
+  # harness edit is not accidentally made on the pull request branch.
+  if git switch --quiet "$START_BRANCH" 2>>"$LOG"; then
+    log "worktree restored to $START_BRANCH"
+  else
+    log "worktree left on $branch; \`git switch -\` returns to $START_BRANCH"
+  fi
 fi
 if [ -n "$from_file" ]; then
   log 'fixture run: no GitHub mutations were performed'
