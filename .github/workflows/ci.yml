@@ -18,7 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      # Full history: the file-surface check diffs against the base branch with
+      # a three-dot range, which needs a merge base. A shallow clone has none.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
+        with:
+          fetch-depth: 0
 
       # haskell-actions/setup v2.8.6
       - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
@@ -70,9 +74,13 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          git fetch --quiet --depth=1 origin "$BASE_REF"
-          git diff --name-only "origin/$BASE_REF...HEAD" \
-            | scripts/check-surface.sh
+          git fetch --quiet origin "$BASE_REF"
+          files=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          if [ -z "$files" ]; then
+            echo "check-surface: no changes against $BASE_REF"
+            exit 0
+          fi
+          printf '%s\n' "$files" | scripts/check-surface.sh
 
       - name: CLI smoke test
         run: |
