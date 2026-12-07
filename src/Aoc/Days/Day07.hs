@@ -15,6 +15,7 @@ import Data.Text (Text)
 day :: Day
 day = Day {dayNumber = 7, dayPart1 = part1, dayPart2 = part2}
 
+-- 'lines'' drops blank lines, so only non-empty lines are counted.
 part1 :: Text -> Answer
 part1 = show . length . lines'
 
