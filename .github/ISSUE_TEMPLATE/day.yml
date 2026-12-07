@@ -8,13 +8,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        The puzzle statement is **not** stored here. The runner fetches it
-        from adventofcode.com with the repository's session cookie and keeps
-        it in a temporary directory, so nothing puzzle-derived is ever
-        committed and this repository can be public.
+        **Do not paste the puzzle statement.** The runner fetches it from
+        adventofcode.com with the repository's session cookie and keeps it in
+        a temporary directory, so no puzzle text is ever committed and this
+        repository can stay public.
 
-        Answers are committed age-encrypted, and never appear in a pull
-        request body.
+        If the fetch fails the run stops and says so — refresh the
+        `AOC_SESSION` secret rather than pasting the statement here. Answers
+        are committed age-encrypted and never appear in a pull request.
   - type: input
     id: day
     attributes:
@@ -40,16 +41,6 @@ body:
       label: 'Notes for the agent'
       description: >-
         Optional constraints, e.g. "use Data.Map, no lens", or
-        "part 2 needs memoisation".
-    validations:
-      required: false
-  - type: textarea
-    id: statement_override
-    attributes:
-      label: 'Statement override (only if fetching fails)'
-      description: >-
-        Leave empty. Fill this in only when the runner cannot fetch the
-        statement; it will be preferred over the fetched text, and it is
-        committed nowhere either.
+        "part 2 needs memoisation". No puzzle text here either.
     validations:
       required: false

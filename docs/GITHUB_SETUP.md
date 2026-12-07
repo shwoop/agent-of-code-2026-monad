@@ -22,9 +22,9 @@ gh secret set LANGFUSE_BASE_URL    # https://cloud.langfuse.com, or your region
 gh secret set TYPESAFE_API_KEY     # optional; absent means triage is skipped
 ```
 
-`AOC_SESSION` is now **required** for the normal path: the statement is fetched at run time instead of
-living in the issue, so without the cookie there is no task. It is still optional if you paste a
-statement override into the issue.
+`AOC_SESSION` is **required**: the statement is fetched at run time instead of living in the issue,
+so without the cookie there is no task at all. Keep it fresh through December — when it expires, runs
+stop at stage 4 with a message saying so, and nothing is spent on a model.
 and still produces a reviewable pull request.
 
 ## 1a. Answer encryption (what makes a public repository possible)

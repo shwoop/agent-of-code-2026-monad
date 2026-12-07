@@ -196,7 +196,9 @@ Fields:
 |---|---|
 | `day` (input 1–25), `part` (dropdown: 1 / 2 / both) | the machine-readable header above is rendered from these |
 | `notes` | constraints for the agent |
-| `statement_override` | normally empty; only used when the statement cannot be fetched |
+
+There is no field for the statement, not even an optional one: an escape hatch that invites puzzle
+text would defeat the point of fetching it. If the fetch fails, the fix is a fresh cookie.
 
 The statement and the sample are **not** fields any more: the statement is fetched at run time into
 `$WORK`, and the agent derives `test/days/dayNN/{sample.txt,expected.txt}` from it. Both are

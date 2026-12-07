@@ -80,8 +80,9 @@ You will see: `FAILED: no statement in the issue and fetch-puzzle.sh could not f
 `fetch-puzzle: no <article> in the response -- usually a stale AOC_SESSION`.
 
 The statement is fetched at run time so it is never committed, which makes `AOC_SESSION` load-bearing:
-without it there is no task. Refresh the cookie (`gh secret set AOC_SESSION`), or paste the statement
-into the issue's "Statement override" field for one run.
+without it there is no task. Refresh the cookie (`gh secret set AOC_SESSION`) and requeue. There is
+deliberately no "paste the statement" escape hatch — that would put puzzle text on a public surface,
+which is the thing this design exists to avoid.
 
 ## The answers are not in the pull request
 

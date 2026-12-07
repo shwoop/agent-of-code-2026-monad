@@ -9,7 +9,3 @@
 ### Notes for the agent
 
 _No response_
-
-### Statement override (only if fetching fails)
-
-_No response_
