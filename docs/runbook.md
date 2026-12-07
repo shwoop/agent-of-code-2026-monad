@@ -12,6 +12,15 @@ or one this harness creates by design; each says what you will see, what it mean
 - **Langfuse** holds the trace whose link is in the pull request body. Traces are tagged
   `environment=aoc-agent` (or `ci`), so filter on that plus the time window.
 
+## A run failed at stage 2 with `git fetch ... (exit 128)`
+
+Git has no credentials. The checkout stores none on purpose (`persist-credentials: false`), so every
+fetch and push must carry the token in a one-shot URL built from `AOC_PUSH_TOKEN`. This happened once,
+when the token was removed from `.git/config` but the fetch was left pointing at bare `origin`.
+
+Check, in order: `AOC_PUSH_TOKEN` is set (without it the workflows fall back to `github.token`, which
+cannot push a branch); `GITHUB_REPOSITORY` is set; the PAT still has contents write. Then requeue.
+
 ## The run hung or timed out
 
 You will see: `FAILED: pi timed out after 25m`, or the job killed at 45 minutes.

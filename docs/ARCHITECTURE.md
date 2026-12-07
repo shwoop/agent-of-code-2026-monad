@@ -107,9 +107,12 @@ Be clear about what is and is not contained, because the agent runs `bash`:
   than technical: the repository is private, the only untrusted-ish input is the issue body that the
   owner writes, and the tool allowlist (`read,bash,edit,write,grep,find,ls`) keeps web and MCP tools
   out of its declared surface. A container image exists (`infra/Dockerfile`) to add a real boundary.
-- **The push token is used exactly once.** The PAT is not written to `.git/config`: stage 10 builds a
-  one-shot URL for `git push` and `git push refs/notes/*`, so nothing persists for the agent to find
-  later. Checkout uses `persist-credentials: false` for the same reason.
+- **The token is per command, never stored.** Checkout uses `persist-credentials: false`, so no
+  credentials sit in `.git/config` while the agent has a shell. In CI every fetch and push carries the
+  PAT in a one-shot URL built into `REMOTE_URL` from `AOC_PUSH_TOKEN`. A URL is not a remote with
+  tracking refs, so `fetch_ref` names the ref to update explicitly
+  (`git fetch <url> main:refs/remotes/origin/main`). Removing the stored credentials without moving
+  fetch onto that mechanism is exactly how one run died at stage 2 with `exit 128`.
 - **`.pi/` configuration loads because we say so.** Print/JSON mode cannot prompt for project trust, so
   the runner passes `--approve`. Without it `.pi/settings.json` and the plugins are silently skipped.
 - **The runner is the only writer of git state.** The agent is told not to commit, and cannot make the
