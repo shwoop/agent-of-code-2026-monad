@@ -8,11 +8,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Paste the puzzle as-is. The sample input and its answers are
-        what the agent tests against, so they must be exact.
+        The puzzle statement is **not** stored here. The runner fetches it
+        from adventofcode.com with the repository's session cookie and keeps
+        it in a temporary directory, so nothing puzzle-derived is ever
+        committed and this repository can be public.
 
-        Answers are never submitted to adventofcode.com. They land
-        in the pull request for you to paste yourself.
+        Answers are committed age-encrypted, and never appear in a pull
+        request body.
   - type: input
     id: day
     attributes:
@@ -32,38 +34,6 @@ body:
         - 'both'
     validations:
       required: true
-  - type: input
-    id: puzzle_url
-    attributes:
-      label: 'Puzzle URL'
-      placeholder: 'https://adventofcode.com/2026/day/7'
-    validations:
-      required: false
-  - type: textarea
-    id: statement
-    attributes:
-      label: 'Puzzle statement'
-      description: 'Copy the whole day description, including the examples.'
-      render: markdown
-    validations:
-      required: true
-  - type: textarea
-    id: sample_input
-    attributes:
-      label: 'Sample input'
-      description: 'The example input from the puzzle, with no prose around it.'
-      render: text
-    validations:
-      required: true
-  - type: input
-    id: sample_answers
-    attributes:
-      label: 'Sample answers'
-      description: >-
-        One per line, `PART: ANSWER`, e.g. `1: 6` then `2: 8`.
-      placeholder: '1: 6'
-    validations:
-      required: true
   - type: textarea
     id: notes
     attributes:
@@ -71,5 +41,15 @@ body:
       description: >-
         Optional constraints, e.g. "use Data.Map, no lens", or
         "part 2 needs memoisation".
+    validations:
+      required: false
+  - type: textarea
+    id: statement_override
+    attributes:
+      label: 'Statement override (only if fetching fails)'
+      description: >-
+        Leave empty. Fill this in only when the runner cannot fetch the
+        statement; it will be preferred over the fetched text, and it is
+        committed nowhere either.
     validations:
       required: false

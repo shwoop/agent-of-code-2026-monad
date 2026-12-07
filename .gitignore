@@ -17,3 +17,8 @@ inputs/
 .agent-notes.md
 .pi/agent-*/
 /tmp-aoc/
+
+# Sample fixtures are puzzle text. They are derived from the statement at run time
+# and must never be committed: this is what lets the repository be public.
+test/days/*/sample.txt
+test/days/*/expected.txt

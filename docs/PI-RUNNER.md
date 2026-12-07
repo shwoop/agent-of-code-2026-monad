@@ -32,7 +32,7 @@ timeout 25m pi --print --mode json \
 | `--approve` | Print/JSON mode cannot show the project-trust prompt; without this `.pi/settings.json` and the plugins are silently skipped |
 | `--session-id aoc-N` | Deterministic: every run for issue N shares one session id, so it is findable and resumable |
 | `--agent-dir` | CI only. Hermetic config: no `~/.pi`, no inherited extensions, no sessions leaking between runs |
-| `@brief.md` | `@path` is resolved from the repo root and prepended to the first prompt, so the puzzle never passes through a shell variable |
+| `@brief.md` | `@path` is resolved from the repo root and prepended to the first prompt, so the puzzle never passes through a shell variable. When the issue carries no statement, stage 4 appends the fetched text to this file, so the agent still reads one document |
 | Final string | The standing instruction. `.pi/AGENTS.md` is loaded automatically as a project context file; this adds the task-level constraint |
 
 ## Modes

@@ -67,7 +67,7 @@ the log first.
 |---|---|
 | `src/Aoc/Day.hs` | The day contract: `Day { dayNumber, dayPart1, dayPart2 :: Text -> Answer }` |
 | `src/Aoc/Days/DayNN.hs` | One module per day; `src/Aoc/Days.hs` is generated from the directory |
-| `test/days/dayNN/` | `sample.txt` and `expected.txt`, straight from the puzzle |
+| `test/days/dayNN/` | `sample.txt` and `expected.txt`, derived from the statement at run time and **gitignored** |
 | `test/Spec.hs` | Data-driven: every fixture directory is a test, no per-day test code |
 | `app/Main.hs` | `aoc2026 DAY PART [FILE]`, stdin when no file |
 | `scripts/agent-run.sh` | The one entrypoint: 11 stages, local and CI |
@@ -97,6 +97,15 @@ the log first.
 ## A note on Advent of Code's rules
 
 AoC asks that puzzle text and personal inputs are not published, and states plainly that it is not
-intended as an exercise for AI. This repository is private for that reason: issues carry puzzle
-statements, and fixtures carry sample inputs. It is a harness for one person's hobby project, with a
-human reviewing and submitting every answer.
+intended as an exercise for AI. The design takes the first part seriously:
+
+- the issue carries **day, part and notes** — not the statement. The runner fetches the statement with
+  the session cookie and keeps it in a temporary directory, so no puzzle text is committed;
+- sample fixtures are derived from that statement at run time and are **gitignored**;
+- answers are committed **age-encrypted** (`answers/dayNN-partP.age`), so a pull request never prints
+  one;
+- your real input is never committed, only read by the CLI during a run.
+
+The trade-off is that a fresh clone has no sample fixtures, so `cabal test` there checks structure
+rather than puzzle answers. It is a harness for one person's hobby project, with a human reviewing and
+submitting every answer.

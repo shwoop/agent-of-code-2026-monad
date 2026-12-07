@@ -6,7 +6,7 @@
 #   1 guard     claim the issue; refuse if it is already claimed, PR'd or done
 #   2 branch    create or reuse the aoc/... branch
 #   3 scaffold  create the day module and apply the fixtures
-#   4 input     fetch the real input into inputs/ (skipped without AOC_SESSION)
+#   4 inputs    fetch the statement and the real input ($WORK only, never committed)
 #   5 feedback  revise runs only: reviewer feedback newer than the last commit
 #   6 agent     run pi, then check that it actually did something
 #   7 verify    build, test, sample parity, file-surface and non-empty-diff gates
@@ -264,17 +264,35 @@ if [ "$dry_run" = 1 ]; then
 else
   "$HELPERS/new-day.sh" "$day" >>"$LOG"
   mkdir -p "$fixture"
-  cp "$WORK/sample.txt" "$fixture/sample.txt"
-  cp "$WORK/expected.txt" "$fixture/expected.txt"
-  log "fixtures written to $fixture"
+  if [ "$(jq -r .has_fixtures "$WORK/aoc.json")" = true ]; then
+    cp "$WORK/sample.txt" "$fixture/sample.txt"
+    cp "$WORK/expected.txt" "$fixture/expected.txt"
+    log "fixtures written to $fixture"
+  else
+    log 'no fixtures in the issue: the agent derives them from the statement'
+  fi
 fi
 
 # --- stage 4: input --------------------------------------------------------------------------
-stage 4 input
+stage 4 inputs
 if [ "$dry_run" = 1 ]; then
-  log "  [dry-run] would fetch inputs/day$day2.txt (skipped without AOC_SESSION)"
+  log "  [dry-run] would fetch the statement and inputs/day$day2.txt"
   log 'dry run complete: stages 0-4 checked, nothing written'
   exit 0
+fi
+
+# The statement is the task. Unlike the real input there is no degraded mode without it.
+if [ "$(jq -r .has_statement "$WORK/aoc.json")" != true ]; then
+  if "$HELPERS/fetch-puzzle.sh" "$day" "$WORK/puzzle.md" >>"$LOG" 2>&1; then
+    {
+      printf '\n## Statement (fetched)\n\n'
+      cat "$WORK/puzzle.md"
+    } >>"$WORK/brief.md"
+    lines=$(wc -l <"$WORK/puzzle.md" | tr -d ' ')
+    log "statement fetched: $lines lines, into \$WORK only"
+  else
+    fail 'no statement in the issue and fetch-puzzle.sh could not fetch one'
+  fi
 fi
 "$HELPERS/fetch-input.sh" "$day" >>"$LOG" || log 'input fetch failed; continuing in sample-only mode'
 input_file="inputs/day$day2.txt"
@@ -428,11 +446,15 @@ stage 7 verify
 cabal build all --enable-tests >>"$LOG" 2>&1 || fail 'the project does not build'
 cabal test all >>"$LOG" 2>&1 || fail 'the test suite fails'
 
-while read -r p want; do
-  got=$(cabal -v0 run aoc2026 -- "$day" "$p" "$fixture/sample.txt" 2>>"$LOG" || true)
-  [ "$got" = "$want" ] || fail "part $p on the sample returned '$got', expected '$want'"
-  log "sample part $p: $got ok"
-done < <(sed 's/^\([12]\): /\1 /' "$fixture/expected.txt")
+if [ -s "$fixture/expected.txt" ]; then
+  while read -r p want; do
+    got=$(cabal -v0 run aoc2026 -- "$day" "$p" "$fixture/sample.txt" 2>>"$LOG" || true)
+    [ "$got" = "$want" ] || fail "part $p on the sample returned '$got', expected '$want'"
+    log "sample part $p: $got ok"
+  done < <(sed 's/^\([12]\): /\1 /' "$fixture/expected.txt")
+else
+  log 'no expected.txt: sample parity not checked (fixtures are gitignored)'
+fi
 
 changed=$(git status --porcelain --untracked-files=all | sed 's/^...//')
 if [ -z "$changed" ]; then

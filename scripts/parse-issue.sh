@@ -139,13 +139,34 @@ case "$part" in
   *) die "part must be 1, 2 or both, got: $part" ;;
 esac
 
-no_response "$statement" && die "puzzle statement is empty"
-[ -n "$sample_input" ] || die 'sample input is empty'
-no_response "$answers_raw" && die 'sample answers are empty'
+# Both inputs are optional now. A redacted issue carries only day, part and notes: the statement is
+# fetched at run time (scripts/fetch-puzzle.sh) and the sample is derived from it by the agent, so
+# that no puzzle text is ever committed. Old issues that paste both still work unchanged.
+has_statement=1
+if no_response "$statement"; then
+  has_statement=0
+  statement=''
+fi
 
-# Canonicalise the answers, and insist that every requested part has one.
+has_fixtures=1
+input_present=1
+answers_present=1
+[ -n "$sample_input" ] || input_present=0
+no_response "$answers_raw" && answers_present=0
+if [ "$input_present" != "$answers_present" ]; then
+  die 'sample input and sample answers must both be present, or both absent'
+fi
+if [ "$input_present" = 0 ]; then
+  has_fixtures=0
+  sample_input=''
+  answers_raw=''
+fi
+
 expected_file="$work/expected.txt"
 : >"$expected_file"
+
+# Canonicalise the answers, and insist that every requested part has one.
+if [ "$has_fixtures" = 1 ]; then
 # Two accepted forms. `PART: ANSWER` always works. A bare value is accepted when the issue asks for
 # exactly one part, because pasting the answer without a prefix is what a human actually does.
 printf '%s\n' "$answers_raw" |
@@ -195,9 +216,14 @@ case "$part" in
     fi
     ;;
 esac
+fi
 
 sample_file="$work/sample.txt"
-printf '%s\n' "$sample_input" >"$sample_file"
+if [ "$has_fixtures" = 1 ]; then
+  printf '%s\n' "$sample_input" >"$sample_file"
+else
+  : >"$sample_file"
+fi
 
 # --- outputs --------------------------------------------------------------------------------
 fixture_dir="test/days/day$day2"
@@ -212,6 +238,8 @@ jq -n \
   --arg title "$title" \
   --argjson labels "$labels_json" \
   --arg fixture "$fixture_dir" \
+  --argjson has_statement "$has_statement" \
+  --argjson has_fixtures "$has_fixtures" \
   --arg work "$work" \
   '{
     day: $day,
@@ -222,6 +250,8 @@ jq -n \
     title: $title,
     labels: $labels,
     fixture_dir: $fixture,
+    has_statement: ($has_statement == 1),
+    has_fixtures: ($has_fixtures == 1),
     work: $work
   }' >"$work/aoc.json"
 
@@ -244,9 +274,25 @@ jq -n \
 5. Do not commit, push, or contact adventofcode.com. The harness does the git work.
 
 EOF
-  printf '## Puzzle statement\n\n%s\n\n' "$statement"
-  printf '## Sample input\n\n```text\n%s\n```\n\n' "$sample_input"
-  printf '## Sample answers\n\n```text\n%s\n```\n\n' "$(cat "$expected_file")"
+  if [ "$has_statement" = 1 ]; then
+    printf '## Puzzle statement\n\n%s\n\n' "$statement"
+  else
+    printf '## Puzzle statement\n\n'
+    printf 'Fetched at run time from adventofcode.com and appended below this brief as\n'
+    printf '`## Statement (fetched)`. No puzzle text is stored in this repository.\n\n'
+  fi
+  if [ "$has_fixtures" = 1 ]; then
+    printf '## Sample input\n\n```text\n%s\n```\n\n' "$sample_input"
+    printf '## Sample answers\n\n```text\n%s\n```\n\n' "$(cat "$expected_file")"
+  else
+    printf '## Sample fixtures: not provided\n\n'
+    printf 'Read the example input and its stated answer out of the statement, then write:\n\n'
+    printf '    %s/sample.txt\n' "$fixture_dir"
+    printf '    %s/expected.txt    (`PART: ANSWER` lines)\n\n' "$fixture_dir"
+    printf 'Both are gitignored: they exist to drive the tests and are never committed.\n'
+    printf 'If the statement gives no example answer for a part, say so in the pull request\n'
+    printf 'body instead of inventing one.\n\n'
+  fi
   if ! no_response "$notes"; then
     printf '## Notes from the reviewer\n\n%s\n\n' "$notes"
   fi

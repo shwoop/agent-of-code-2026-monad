@@ -195,11 +195,13 @@ Fields:
 | Field | Purpose |
 |---|---|
 | `day` (input 1–25), `part` (dropdown: 1 / 2 / both) | the machine-readable header above is rendered from these |
-| `puzzle_url` | prefilled `https://adventofcode.com/2026/day/7` |
-| `puzzle_statement` (textarea, markdown) | the task text — the agent's spec |
-| `sample_input` (textarea, fenced) | becomes `test/days/dayNN/sample.txt` |
-| `sample_answers` (input, `1: 6; 2: 8`) | becomes `test/days/dayNN/expected.txt` |
-| `notes` (textarea, optional) | constraints, e.g. "no lens, use Map" |
+| `notes` | constraints for the agent |
+| `statement_override` | normally empty; only used when the statement cannot be fetched |
+
+The statement and the sample are **not** fields any more: the statement is fetched at run time into
+`$WORK`, and the agent derives `test/days/dayNN/{sample.txt,expected.txt}` from it. Both are
+gitignored, which is what makes a public repository possible. Old issues that paste a statement and a
+sample still parse, so nothing already filed needs editing.
 
 Auto-label on create: `aoc:new`.
 
@@ -239,7 +241,7 @@ STAGE 0  parse        gh issue view N --json body,labels -> $WORK/brief.md + aoc
 STAGE 1  guard        refuse if claimed/pr-open; add aoc:claimed + aoc:in-progress
 STAGE 2  branch       git switch -c aoc/day07-issueN origin/main   (local: reuse if exists)
 STAGE 3  scaffold     scripts/new-day.sh 7, then apply the fixtures from the issue
-STAGE 4  input        scripts/fetch-input.sh 7  (skipped if AOC_SESSION unset)
+STAGE 4  inputs       fetch-puzzle.sh 7 (statement, hard fail) + fetch-input.sh (real input)
 STAGE 5  feedback     revise runs only: reviewer feedback newer than the last commit
 STAGE 6  agent        pi ... (below), stdout -> $WORK/pi-events.jsonl
 STAGE 7  verify       cabal build all && cabal test all ; file surface ; non-empty diff

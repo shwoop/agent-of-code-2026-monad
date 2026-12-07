@@ -74,6 +74,15 @@ Cause: the PR was opened with `GITHUB_TOKEN`, and GitHub does not run workflows 
 that token. Set `AOC_BOT_TOKEN` (see `docs/GITHUB_SETUP.md`). The fallback exists so a fresh clone
 still works; it just cannot get checks on its own PRs.
 
+## The statement could not be fetched
+
+You will see: `FAILED: no statement in the issue and fetch-puzzle.sh could not fetch one`, or
+`fetch-puzzle: no <article> in the response -- usually a stale AOC_SESSION`.
+
+The statement is fetched at run time so it is never committed, which makes `AOC_SESSION` load-bearing:
+without it there is no task. Refresh the cookie (`gh secret set AOC_SESSION`), or paste the statement
+into the issue's "Statement override" field for one run.
+
 ## The answers are not in the pull request
 
 That is the encrypted-answers mode (`AOC_ANSWER_RECIPIENT` is set). The values are in

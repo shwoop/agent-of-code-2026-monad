@@ -49,8 +49,8 @@ which is how the pipeline is tested without spending money.
 | 0 | parse | Issue body → `aoc.json`, `brief.md`, `sample.txt`, `expected.txt`. Validates day 1–25, part, non-empty statement/input/answers | `gh` read access |
 | 1 | guard | Refuses if already claimed/PR'd/done; otherwise claims and comments. Revise runs skip the claim | — |
 | 2 | branch | Creates `aoc/dayNN-issueN` from `origin/main`, or reuses it. Revise forces from `origin/<branch>` after finding the PR | clean tree (local) |
-| 3 | scaffold | `new-day.sh` creates the module, regenerates the registry **and** the cabal module list; fixtures copied into `test/days/dayNN/` | — |
-| 4 | input | `fetch-input.sh`: one cached request per day. No `AOC_SESSION`, a 4xx, or a login page all mean sample-only | `AOC_SESSION` |
+| 3 | scaffold | `new-day.sh` creates the module and regenerates the registry and cabal list. Fixtures are copied from the issue when it carried them; otherwise the agent derives them from the statement | — |
+| 4 | inputs | `fetch-puzzle.sh` fetches the statement into `$WORK` when the issue has none (hard failure: no statement, no task), then `fetch-input.sh` fetches the real input, cached and best-effort | `AOC_SESSION` |
 | 5 | feedback | Revise only: reviewer feedback newer than the branch's last commit, appended to the brief. Refuses to run with nothing to act on | open PR |
 | 6 | agent | The pi run. Reads the JSON event stream afterwards to detect provider errors | `OPENROUTER_API_KEY` |
 | 7 | verify | `cabal build`, `cabal test`, per-part sample parity, non-empty diff, allowed-file surface | — |
@@ -131,7 +131,9 @@ Be clear about what is and is not contained, because the agent runs `bash`:
 9. Tracing is best-effort: a missing trace never fails a run.
 10. Triage is advisory: `scripts/jev-triage.mjs` may report a probability, and nothing in the harness
     reads it to decide anything. It is opt-in (`AOC_TRIAGE=1`) and silent when unconfigured.
-11. Answers are ciphertext when a recipient is configured. `answers/dayNN-partP.age` is committed;
+11. No puzzle text is committed: the statement lives in `$WORK`, fixtures are gitignored, and the only
+    puzzle-derived file in the repository is encrypted answers.
+12. Answers are ciphertext when a recipient is configured. `answers/dayNN-partP.age` is committed;
     the values reach a human only through `age -d -i ~/.age/aoc.key`. The pull request body carries
     the path, never the number.
 
