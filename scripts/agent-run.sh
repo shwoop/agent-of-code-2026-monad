@@ -65,9 +65,13 @@ log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG"; }
 
 # --- configuration ---------------------------------------------------------------------------
 PI_PROVIDER=${PI_PROVIDER:-openrouter}
-# The id that actually answers on this account; `deepseek-v4.1-flash` without the date suffix
-# 400s from one of its upstreams.
-PI_MODEL=${PI_MODEL:-deepseek/deepseek-v4.1-flash-1017}
+# `:floor` is OpenRouter provider routing: cheapest endpoint for the model. Measured on this account at
+# $0.000093 against $0.000274 for the same prompt, a 3x saving. The cost is that pi has no metadata for
+# the variant (it warns "using custom model id"), so context limits and thinking parameters are
+# unknown -- which is what PI_MODEL_FALLBACK is for: if the cheapest upstream rejects the request, the
+# run retries once on the plain id instead of burning the whole issue.
+PI_MODEL=${PI_MODEL:-deepseek/deepseek-v4.1-flash-1017:floor}
+PI_MODEL_FALLBACK=${PI_MODEL_FALLBACK:-deepseek/deepseek-v4.1-flash-1017}
 PI_MODEL_HARD=${PI_MODEL_HARD:-anthropic/claude-sonnet-5.5}
 PI_THINKING=${PI_THINKING:-high}
 PI_TIMEOUT=${PI_TIMEOUT:-25m}
@@ -353,33 +357,51 @@ run_pi() {
 # stored provider credentials.
 if [ "$mode" = ci ]; then
   mkdir -p "$WORK/pi-agent"
-  run_pi --agent-dir "$WORK/pi-agent" >"$WORK/pi-events.jsonl" 2>"$WORK/pi-stderr.log" || {
-    code=$?
-    tail -n 20 "$WORK/pi-stderr.log" >>"$LOG" 2>/dev/null || true
-    if [ "$code" = 124 ]; then
-      fail "pi timed out after $PI_TIMEOUT"
-    fi
-    fail "pi exited $code"
-  }
-else
-  run_pi >"$WORK/pi-events.jsonl" 2>"$WORK/pi-stderr.log" || {
-    code=$?
-    tail -n 20 "$WORK/pi-stderr.log" >>"$LOG" 2>/dev/null || true
-    if [ "$code" = 124 ]; then
-      fail "pi timed out after $PI_TIMEOUT"
-    fi
-    fail "pi exited $code"
-  }
 fi
 
+invoke_agent() {
+  if [ "$mode" = ci ]; then
+    run_pi --agent-dir "$WORK/pi-agent" >"$WORK/pi-events.jsonl" 2>"$WORK/pi-stderr.log"
+  else
+    run_pi >"$WORK/pi-events.jsonl" 2>"$WORK/pi-stderr.log"
+  fi
+}
+
+# A non-zero exit is a process failure (bad flags, no auth, timeout), not a model failure.
+on_pi_exit() {
+  local code=$?
+  tail -n 20 "$WORK/pi-stderr.log" >>"$LOG" 2>/dev/null || true
+  if [ "$code" = 124 ]; then
+    fail "pi timed out after $PI_TIMEOUT"
+  fi
+  fail "pi exited $code"
+}
+
 # pi exits 0 even when the provider rejects every request, so the event stream is the truth.
-agent_errors=$(jq -rs '
-  [ .[] | select(.type == "message_end" and .message.role == "assistant")
-         | select(.message.stopReason == "error")
-         | (.message.errorMessage // "unknown provider error") ]
-  | unique | join("; ")' "$WORK/pi-events.jsonl" 2>/dev/null || printf '')
-if [ -n "$agent_errors" ]; then
-  fail "the model returned an error: $agent_errors"
+agent_errors() {
+  jq -rs '
+    [ .[] | select(.type == "message_end" and .message.role == "assistant")
+           | select(.message.stopReason == "error")
+           | (.message.errorMessage // "unknown provider error") ]
+    | unique | join("; ")' "$WORK/pi-events.jsonl" 2>/dev/null || printf ''
+}
+
+invoke_agent || on_pi_exit
+errors=$(agent_errors)
+
+# `:floor` routes to the cheapest upstream, which is occasionally the one that answers 400. One retry
+# on the plain id costs a few tenths of a cent and saves the whole issue. Only the provider-error path
+# retries: a timeout or a bad flag would fail the same way twice.
+if [ -n "$errors" ] && [ -n "$PI_MODEL_FALLBACK" ] && [ "$PI_MODEL" != "$PI_MODEL_FALLBACK" ]; then
+  log "model $PI_MODEL returned an error ($errors); retrying once on $PI_MODEL_FALLBACK"
+  cp "$WORK/pi-events.jsonl" "$WORK/pi-events.failed.jsonl" 2>/dev/null || true
+  PI_MODEL="$PI_MODEL_FALLBACK"
+  export PI_MODEL
+  invoke_agent || on_pi_exit
+  errors=$(agent_errors)
+fi
+if [ -n "$errors" ]; then
+  fail "the model returned an error: $errors"
 fi
 
 turns=$(jq -rs '[.[] | select(.type == "turn_start")] | length' "$WORK/pi-events.jsonl" 2>/dev/null || printf '?')
