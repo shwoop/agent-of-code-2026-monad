@@ -589,26 +589,42 @@ promise a reader that `aoc-42` identifies a trace.
 
 ## 9. git-ai
 
-Two phases, deliberately separated from the core loop.
+Attribution records which lines an agent wrote, in git notes, without changing the diff. Pi is a
+supported checkpoint preset, so this is configuration rather than code.
 
-**Phase A — local (milestone 0, free).** `git-ai install-hooks` already covers Pi on this machine. Every
-local `agent-run.sh` then produces commits with AI-authorship notes; `git-ai log` / `git-ai stats` answer
-"how much of Day 7 was the agent". Notes stay local until you push them.
+### Phase A — local (verified)
 
-**Phase B — CI (milestone 5).**
+`git-ai status`, `git-ai log` and `git-ai stats` work here already: the agent's commit on the day
+branch reports **0% human / 31% untracked / 69% AI**. The untracked third is the harness's own edits
+(the generated registry and the cabal module list, which `scripts/new-day.sh` writes) — correctly
+not credited to the model.
 
-1. In the runner, after `git-ai install-hooks`, ensure the pi preset hook is registered
-   (`git-ai install-hooks --skills` if the preset needs skill files).
-2. Commit with the notes hook active; push `refs/notes/*` alongside the branch.
-3. `git-ai ci github install` and review the generated workflow; commit it.
-4. Verification: fresh clone → `git fetch origin 'refs/notes/*:refs/notes/*'` → `git-ai log` shows the agent's
-   contribution on the PR commit, and `git-ai blame` marks agent-written lines.
+### Phase B — CI (wired, not yet proven)
 
-Known unknowns to settle at that milestone: whether `git-ai ci github run` expects the merge-commit context
-(it takes `--merge-commit-sha/--base-ref/--head-ref`), and whether notes push is better done by the installed
-workflow than by the runner. Both are `git-ai ci local merge ...` experiments away from an answer.
+- The agent job installs git-ai with the same installer the generated workflow uses, so the two
+  cannot drift (`curl -fsSL https://usegitai.com/install.sh | bash`), and runs `install-hooks`
+  best-effort. A missing hook must never fail a solve.
+- `scripts/agent-run.sh` pushes `refs/notes/*` alongside the branch when `git-ai` is on `PATH`,
+  because a plain `git push` does not send notes.
+- `.github/workflows/git-ai.yaml` is `git-ai ci github install`'s own artifact (wrapped to 80
+  columns), which reconciles authorship on pull request synchronize/merge events.
 
----
+### Honest status
+
+CI attribution is verified up to *installation and wiring*, not end to end: proving it needs a bot
+pull request, which needs `AOC_BOT_TOKEN`. The definitive check, once that secret exists:
+
+```bash
+git clone git@github.com:shwoop/agent-of-code-2026-monad.git /tmp/aoc-verify
+cd /tmp/aoc-verify
+git fetch origin 'refs/notes/*:refs/notes/*'
+git-ai log            # the agent commit shows an AI share
+git-ai blame src/Aoc/Days/Day07.hs
+```
+
+Two unknowns to settle then, both experiments away: whether `git-ai ci github run` wants the merge
+commit context it accepts flags for, and whether notes are better pushed by the runner (current
+choice) or by that workflow.
 
 ## 10. Jev / TypeSafe
 

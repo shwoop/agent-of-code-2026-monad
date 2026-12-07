@@ -67,6 +67,18 @@ jobs:
             @earendil-works/pi-coding-agent@1.8.0
           pi --version
 
+      # AI-authorship attribution. The installer path is the one
+      # `git-ai ci github install` puts in the generated Git AI workflow,
+      # so the two cannot drift. Hooks are best-effort: attribution is
+      # useful, but a missing hook must not fail a solve.
+      - name: Install git-ai
+        run: |
+          set -euo pipefail
+          curl -fsSL https://usegitai.com/install.sh | bash
+          echo "$HOME/.git-ai/bin" >> "$GITHUB_PATH"
+          "$HOME/.git-ai/bin/git-ai" install-hooks || true
+          "$HOME/.git-ai/bin/git-ai" --version
+
       - name: Compute cache key
         id: cache
         env:
