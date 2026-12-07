@@ -564,7 +564,8 @@ pr_body="$WORK/pr-body.md"
   printf '## Day %s part %s — agent proposal\n\n' "$day2" "$part"
   printf 'Answers\n\n'
   if [ "$ANSWER_SINK" = file ]; then
-    printf 'Age-encrypted in repository contents (%s). The values are deliberately not in this\n'
+    printf 'Age-encrypted in repository contents (%s). The values are deliberately not in this\n' \
+      "$answer_file"
     printf 'pull request, so that publishing the repository does not spoil the puzzle.\n\n'
     printf '    age -d -i ~/.age/aoc.key %s\n\n' "$answer_file"
     printf 'Sample parity (safe to publish):\n\n'
