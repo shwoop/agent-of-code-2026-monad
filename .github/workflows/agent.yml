@@ -1,0 +1,37 @@
+name: agent
+
+# The only trigger is a human adding `aoc:ready`. `issues: labeled` fires
+# for every label, so the job filters on the label name first: an agent run
+# must never be a side effect of tidying labels.
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+# One run per issue, ever. Not cancelled, because a half-finished run that
+# lost its lock is worse than one that runs to completion.
+concurrency:
+  group: aoc-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  solve:
+    if: github.event.label.name == 'aoc:ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
+
+      - name: Check the intake contract
+        env:
+          ISSUE: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ secrets.AOC_BOT_TOKEN || github.token }}
+          # M1 runs the intake stages only: parse the issue and move its
+          # labels. M3 removes this cap once the agent, toolchain and
+          # secrets land.
+          AOC_STAGE_MAX: '1'
+        run: ./scripts/agent-run.sh "$ISSUE" ci

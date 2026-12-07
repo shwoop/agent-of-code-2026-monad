@@ -1,0 +1,75 @@
+name: 'AoC day'
+description: >-
+  File one Advent of Code puzzle for the agent to solve.
+  Add the aoc:ready label to dispatch it.
+title: 'Day NN part P: '
+labels: ['aoc:new']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Paste the puzzle as-is. The sample input and its answers are
+        what the agent tests against, so they must be exact.
+
+        Answers are never submitted to adventofcode.com. They land
+        in the pull request for you to paste yourself.
+  - type: input
+    id: day
+    attributes:
+      label: 'Day'
+      description: '1-25'
+      placeholder: '7'
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: 'Part'
+      description: 'Both is fine once part two has been published.'
+      options:
+        - '1'
+        - '2'
+        - 'both'
+    validations:
+      required: true
+  - type: input
+    id: puzzle_url
+    attributes:
+      label: 'Puzzle URL'
+      placeholder: 'https://adventofcode.com/2026/day/7'
+    validations:
+      required: false
+  - type: textarea
+    id: statement
+    attributes:
+      label: 'Puzzle statement'
+      description: 'Copy the whole day description, including the examples.'
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: sample_input
+    attributes:
+      label: 'Sample input'
+      description: 'The example input from the puzzle, with no prose around it.'
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: sample_answers
+    attributes:
+      label: 'Sample answers'
+      description: >-
+        One per line, `PART: ANSWER`, e.g. `1: 6` then `2: 8`.
+      placeholder: '1: 6'
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 'Notes for the agent'
+      description: >-
+        Optional constraints, e.g. "use Data.Map, no lens", or
+        "part 2 needs memoisation".
+    validations:
+      required: false
