@@ -1,0 +1,22 @@
+.github/workflows/ci.yml
+  s_a256fae74b89b1::t_5275d8cd985a77 30-33,36-39,41,47
+  s_a256fae74b89b1::t_a3f3d4445e1f27 1-20,22,25-29,43-46,48-63
+  s_a256fae74b89b1::t_f3b3409c46e3f6 23-24
+  s_a256fae74b89b1::t_38e639b069d0d2 21,34-35,40,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "43ce437e64f71868f401e52882b24ab58c250580",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
