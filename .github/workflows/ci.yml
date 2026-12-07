@@ -88,7 +88,10 @@ jobs:
       - name: CLI smoke test
         run: |
           set -euo pipefail
-          out=$(cabal -v0 run aoc2026 -- 1 1 test/days/day01/sample.txt)
+          # Reads stdin, not a fixture: sample fixtures are puzzle text and are
+          # not committed, so a fresh clone must still be able to smoke-test the
+          # executable.
+          out=$(printf '1\n2\n' | cabal -v0 run aoc2026 -- 1 1)
           case "$out" in
             ''|TODO*)
               echo "day 1 part 1 produced no answer: '$out'"
