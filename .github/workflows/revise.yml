@@ -75,7 +75,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
 
-      - run: cabal update
+      # A truncated Hackage index is a CDN hiccup, not a build failure: the store cache usually
+      # makes re-resolution unnecessary, so warn and continue instead of failing a solve.
+      - name: Update the package index
+        run: |
+          set -euo pipefail
+          cabal update || echo "::warning::cabal update failed; continuing with the cached index"
 
       - name: Revise
         env:
