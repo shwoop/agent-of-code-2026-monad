@@ -281,7 +281,7 @@ Goal: the same run, on Actions, with no laptop involved.
 | M3.1 | S | Fine-grained PAT `AOC_BOT_TOKEN` + secrets + environment |
 | M3.2 | M | `agent.yml` full: toolchain, cache, artifacts, stage enablement |
 | M3.3 | S | Branch protection: `build` required, no direct pushes to `main` |
-| M3.4 | M | `revise.yml`: `aoc:changes-requested` → `--continue` on the same session |
+| M3.4 | M | revise path: `aoc:changes-requested` → resume the same session (now one job in `agent.yml`) |
 
 ### M3.1 Credentials
 
@@ -464,7 +464,8 @@ Legend: `[x]` done and verified · `[~]` built, verification blocked on somethin
       that ran parse → guard → branch → scaffold → input with no model call
 - [~] M3.3 branch protection — **needs you**: `docs/GITHUB_SETUP.md` §3 (one `gh api` call, once the
       PAT exists so `build` can actually run on bot PRs)
-- [x] M3.4 `revise.yml` + `--revise` + `scripts/collect-feedback.sh`, verified locally twice:
+- [x] M3.4 revise path (later merged into `agent.yml` as one job) + `--revise` +
+      `scripts/collect-feedback.sh`, verified locally twice:
       feedback collected, agent edited exactly what was asked, branch restored
 
 ### M4 Langfuse

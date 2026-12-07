@@ -84,13 +84,17 @@ Useful after changing the toolchain:
 
 ```bash
 # parse -> claim -> branch -> scaffold -> input, then stop: no model call
-gh workflow run agent.yml  -f issue=<N> -f stage_max=4
+gh workflow run agent.yml -f issue=<N> -f stage_max=4
 # the same for a revise run, on an issue that already has an open PR
-gh workflow run revise.yml -f issue=<N> -f stage_max=4
+gh workflow run agent.yml -f issue=<N> -f stage_max=5 -f revise=true
 ```
 
 Stages: 0 parse, 1 guard, 2 branch, 3 scaffold, 4 input, 5 feedback, 6 agent, 7 verify,
 8 answers, 9 commit, 10 pr, 11 report.
+
+Both entry points are the same workflow and the same job: solving and revising are the same pipeline
+(`agent-run.sh --revise`), and a second workflow listening to `issues: labeled` would create a second
+run for every label event without ever doing work.
 
 ## 6. Re-running a failed issue
 

@@ -115,6 +115,25 @@ gh issue edit <N> --add-label aoc:changes-requested
 Only feedback newer than the branch's last commit is collected, so an addressed comment is not
 re-sent. With nothing new, the run refuses before spending — `AOC_REVISE_ANYWAY=1` overrides.
 
+Without touching labels:
+
+```bash
+gh workflow run agent.yml -f issue=<N> -f revise=true
+```
+
+## The Actions list has several runs for the same issue
+
+Expected, and harmless. `issues: labeled` fires for every label, and GitHub creates a workflow run
+before any `if:` is evaluated, so toggling a label a few times leaves a few runs. Only one can do work:
+
+- the concurrency group allows one running and one pending run per issue, so the rest are **cancelled
+  before a job is even created** (no runner, no tokens);
+- a run that does start re-reads the labels and exits at the guard if the issue is already claimed, has
+  a PR, or is done.
+
+Prefer `gh workflow run agent.yml -f issue=<N>` over re-adding `aoc:ready` when you just want to
+re-trigger: it creates exactly one run.
+
 ## A local run left me on the day branch
 
 It should not any more: a successful local run switches back. If it failed, it stays on the branch so
