@@ -4,7 +4,9 @@ Goal: **one GitHub issue per AoC 2026 puzzle in, one reviewable Haskell pull req
 bespoke Pi agent harness, executed on GitHub Actions or on the local machine, traced in Langfuse and
 attributed with git-ai.
 
-Status: draft v1, nothing built yet (repo is empty, no commits).
+Status: **built.** M0–M7 are implemented and verified as far as the repository can verify itself;
+five items need credentials that only the owner can add. See the progress table at the end of
+[`IMPLEMENTATION.md`](./IMPLEMENTATION.md) for exactly what is proven and what is blocked.
 
 Companion document: [`IMPLEMENTATION.md`](./IMPLEMENTATION.md) — the ordered, verifiable work tracker for this
 plan. This file is the strategy; that file is the checklist.
@@ -689,13 +691,29 @@ M8 **Day 1, for real.** First live issue. Expect to spend the day on the harness
 | Langfuse OTLP shape drifts | extension is no-op without keys; fallback to legacy ingestion API |
 | `AOC_SESSION` expires mid-December | sample-only mode already works; failed fetch degrades to "no real answers" rather than a red run |
 
-## 13. Open questions for you
+## 13. Decisions and what is still open
 
-1. **Repo private?** (D1) Recommended, and it decides whether sample fixtures can be committed.
-2. **`aoc:hard` model** — which OpenRouter model is your one-step-up? Default I'd write in the plan is a
-   Claude-class model, but pick the one you're happy paying for.
-3. **Local-first or CI-first for December?** Local is faster to iterate and free; CI is the demo. I'd build
-   local mode first (M2) and wire CI second (M3) — already the order above.
-4. **Do you want the human submission loop automated at all** (e.g. a `submit` script that posts your answer
-   with your cookie and records the result)? It's 15 lines and saves a copy-paste per part. Currently
-   excluded per D2 — say the word and it becomes an optional `scripts/submit.sh` run by you, never by CI.
+Settled during implementation:
+
+| Question | Answer |
+|---|---|
+| Repo private? | Yes, private. Puzzle text and personal inputs never reach a public surface. |
+| Local-first or CI-first? | Local first (M2), CI second (M3). That order paid for itself: every harness bug was found on a fake day, locally, for under a cent. |
+| Auto-submit answers? | No. Answers are printed into the PR body for a human to paste. |
+| Bespoke Langfuse extension? | No — the official plugin, pinned. See §8. |
+
+Still open, each blocking one verification:
+
+1. **`OPENROUTER_API_KEY`** as a repository secret. Without it a CI solve fails at stage 6
+   (`the model returned an error`) — that is the failure path working correctly, but it is the one
+   thing standing between "built" and "solves on Actions".
+2. **`AOC_BOT_TOKEN`** (fine-grained PAT). Needed so the bot's own PRs get a `build` check, and so
+   branch protection is meaningful. `docs/GITHUB_SETUP.md` §2 has the scopes.
+3. **`AOC_SESSION`**, for real inputs and therefore real answers. Until then every run is sample-only,
+   which is a legitimate mode but not a solve.
+4. **The TypeSafe request shape.** `scripts/jev-triage.mjs` guesses at it and is marked experimental;
+   set `TYPESAFE_URL` once you have confirmed the real endpoint.
+5. **`PI_MODEL_HARD`** — the `aoc:hard` escalation target is still a placeholder id. Pick one when a
+   real puzzle defeats the default twice.
+6. **A first container build** (`image.yml` dispatch), if you want the pinned image rather than
+   `haskell-actions/setup` in the agent job.
