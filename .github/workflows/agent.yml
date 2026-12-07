@@ -116,10 +116,9 @@ jobs:
           LANGFUSE_TRACING_ENVIRONMENT: ci
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           AOC_WORK_ROOT: ${{ runner.temp }}/aoc
+          AOC_PUSH_TOKEN: ${{ secrets.AOC_BOT_TOKEN }}
         run: |
           set -euo pipefail
-          git remote set-url origin \
-            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           bash ./scripts/agent-run.sh "$ISSUE" ci --stage-max "$STAGE_MAX"
 
       # actions/upload-artifact v7

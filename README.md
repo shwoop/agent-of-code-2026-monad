@@ -1,29 +1,102 @@
 # agent-of-code-2026-monad
 
-An agent solves [Advent of Code 2026](https://adventofcode.com/2026) in Haskell, one GitHub issue at a time.
-File an issue with a puzzle, add a label, get a pull request to review.
+An agent solves [Advent of Code 2026](https://adventofcode.com/2026) in Haskell, one GitHub issue at a
+time. File an issue with a puzzle, add a label, review the pull request it opens.
 
-The design lives in [`docs/PLAN.md`](docs/PLAN.md); the ordered work tracker is
-[`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md).
+The point is the harness, not the puzzles: a small Pi-agent pipeline that turns a structured issue into
+a tested, attributed, traced pull request — and refuses to merge anything on its own.
 
-## Commands
-
-```bash
-cabal build all                                  # build
-cabal test all                                   # sample-driven tests
-cabal -v0 run aoc2026 -- 1 1 test/days/day01/sample.txt   # day 1 part 1 on a file
-echo "1\n2" | cabal -v0 run aoc2026 -- 1 2                # day 1 part 2 on stdin
+```mermaid
+flowchart LR
+    A["Issue form<br/>day, part, statement<br/>sample in, answers"] -->|"you add<br/>aoc:ready"| B
+    B["agent.yml<br/>claims the issue"] --> C["agent-run.sh<br/>11 stages"]
+    C --> D["pi + OpenRouter<br/>edits, runs cabal"]
+    D -->|"cabal test green<br/>diff in scope"| E["commit, push,<br/>open PR"]
+    E --> F["You review"]
+    F -->|"aoc:changes-requested"| D
+    F -->|"merge"| G["aoc:done"]
+    D -.->|"traces"| L["Langfuse"]
+    E -.->|"attribution"| M["git-ai"]
 ```
 
-## Shape
+Three properties are deliberate, and each costs something:
 
-- `src/Aoc/Day.hs` — the day contract: `Day { dayNumber, dayPart1, dayPart2 :: Text -> Answer }`.
-- `src/Aoc/Days/DayNN.hs` — one module per day, registered in `src/Aoc/Days.hs`.
-- `test/days/dayNN/{sample.txt,expected.txt}` — the sample input and its answers, straight from the puzzle.
-- `inputs/` — real inputs, gitignored, fetched at run time. Never committed.
+- **The harness commits, never the agent.** The agent edits files and runs `cabal`; the runner verifies,
+  commits, pushes and opens the PR. An agent that cannot commit cannot rewrite history.
+- **A green test is the only signal we trust.** Not the agent's summary, not its exit code.
+- **Answers are never submitted to adventofcode.com.** They are printed into the PR body for a human.
 
-## Contributing
+## Quick start
 
-Two rules: a new day is `scripts/new-day.sh NN` then a module plus its fixtures, and `cabal test all` must be
-green before anything is committed. `.pi/AGENTS.md` is the brief the agent works from; if the agent gets
-something wrong twice, fix the brief, not the diff.
+```bash
+cabal build all && cabal test all                # the whole project, sample-driven
+cabal -v0 run aoc2026 -- 1 1 test/days/day01/sample.txt   # one part, one file
+
+scripts/agent-run.sh 3 local                     # solve issue #3 on this machine
+scripts/agent-run.sh 3 local --revise            # address review feedback on its PR
+scripts/agent-run.sh 7 local --dry-run --stage-max 4      # exercise intake, spend nothing
+```
+
+On GitHub the same script runs from `agent.yml`; the only difference is a hermetic agent directory and
+credentials from secrets. `docs/GITHUB_SETUP.md` has the secrets, the bot PAT and branch protection.
+
+## The label state machine
+
+Labels are the lock and the log. Only `aoc:ready` dispatches, and only a human sets it.
+
+```mermaid
+stateDiagram-v2
+    [*] --> New: issue form
+    New --> Ready: human adds aoc:ready
+    Ready --> Claimed: runner claims
+    Claimed --> InProgress: run starts
+    InProgress --> PrOpen: cabal test green
+    InProgress --> Failed: any gate fails
+    Failed --> Ready: scripts/requeue-issue.sh
+    PrOpen --> InProgress: aoc:changes-requested
+    PrOpen --> Done: human merges
+    Done --> [*]
+```
+
+A failed run deliberately keeps `aoc:claimed`: money must not be spent twice without a human reading
+the log first.
+
+## Shape of the code
+
+| Path | What it is |
+|---|---|
+| `src/Aoc/Day.hs` | The day contract: `Day { dayNumber, dayPart1, dayPart2 :: Text -> Answer }` |
+| `src/Aoc/Days/DayNN.hs` | One module per day; `src/Aoc/Days.hs` is generated from the directory |
+| `test/days/dayNN/` | `sample.txt` and `expected.txt`, straight from the puzzle |
+| `test/Spec.hs` | Data-driven: every fixture directory is a test, no per-day test code |
+| `app/Main.hs` | `aoc2026 DAY PART [FILE]`, stdin when no file |
+| `scripts/agent-run.sh` | The one entrypoint: 11 stages, local and CI |
+| `.pi/AGENTS.md` | The brief the agent works from — the highest-leverage file here |
+| `inputs/` | Real inputs, gitignored, fetched once per day at run time |
+
+## Docs
+
+| Document | Read it when |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | You want to know how a run actually works, and why the gates are where they are |
+| [`docs/PI-RUNNER.md`](docs/PI-RUNNER.md) | You are changing the agent invocation, or debugging one |
+| [`docs/PLAN.md`](docs/PLAN.md) | You want the reasoning, the alternatives, and the risks |
+| [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) | You want the ordered work tracker and what is verified |
+| [`docs/GITHUB_SETUP.md`](docs/GITHUB_SETUP.md) | You are setting secrets, a PAT, or branch protection |
+| [`docs/runbook.md`](docs/runbook.md) | Something failed and you want the fix |
+| [`docs/runs/`](docs/runs/) | You want the evidence: what a real run looked like |
+
+## House rules
+
+1. A new day is `scripts/new-day.sh NN`, then a module and its fixtures. Never hand-edit
+   `src/Aoc/Days.hs` — it is generated, and `test/RegistrySpec.hs` checks it against the directory.
+2. `cabal test all` is green before anything is committed.
+3. If the agent gets something wrong twice, fix `.pi/AGENTS.md`, not the diff.
+4. One issue is one day and part. Small diffs stay reviewable; that is the whole design.
+
+## A note on Advent of Code's rules
+
+AoC asks that puzzle text and personal inputs are not published, and states plainly that it is not
+intended as an exercise for AI. This repository is private for that reason: issues carry puzzle
+statements, and fixtures carry sample inputs. It is a harness for one person's hobby project, with a
+human reviewing and submitting every answer.

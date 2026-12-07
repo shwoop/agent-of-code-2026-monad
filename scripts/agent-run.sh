@@ -465,10 +465,25 @@ stage 10 pr
 if [ "$dry_run" = 1 ]; then
   log "would push $branch and open a pull request"
 else
-  git push --quiet --set-upstream origin "$branch" || fail 'could not push the branch'
+  # The push URL is built here, used once, and never written to .git/config: the agent had a shell
+  # in this checkout during stage 6, and a token sitting in config would be reachable to it.
+  push_target="origin"
+  if [ -n "${AOC_PUSH_TOKEN:-}" ]; then
+    if [ -z "${GITHUB_REPOSITORY:-}" ]; then
+      fail 'AOC_PUSH_TOKEN is set but GITHUB_REPOSITORY is not'
+    fi
+    push_target="https://x-access-token:${AOC_PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+  fi
+  git push --quiet "$push_target" "HEAD:refs/heads/$branch" || fail 'could not push the branch'
+  if [ -n "${AOC_PUSH_TOKEN:-}" ]; then
+    git fetch --quiet origin "$branch" 2>>"$LOG" || true
+    git branch --quiet --set-upstream-to="origin/$branch" "$branch" 2>>"$LOG" || true
+  else
+    git branch --quiet --set-upstream-to="origin/$branch" "$branch" 2>>"$LOG" || true
+  fi
   if command -v git-ai >/dev/null 2>&1; then
     # AI-authorship notes live in refs/notes/*, which a plain push does not send.
-    git push --quiet origin 'refs/notes/*' 2>>"$LOG" || log 'note: authorship notes not pushed'
+    git push --quiet "$push_target" 'refs/notes/*' 2>>"$LOG" || log 'note: authorship notes not pushed'
   fi
 fi
 
