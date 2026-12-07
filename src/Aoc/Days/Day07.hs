@@ -1,4 +1,4 @@
--- | Day 07 — counting and totalling the input.
+-- | Day 07 — line counting and digit summation.
 --
 -- Part 1 counts the non-empty lines of the input; part 2 sums every integer the input contains.
 -- Both parts make a single pass over the text (O(n) in characters) and use 'Integer' throughout,
@@ -18,5 +18,6 @@ day = Day {dayNumber = 7, dayPart1 = part1, dayPart2 = part2}
 part1 :: Text -> Answer
 part1 = show . length . lines'
 
+-- 'digits' extracts every integer, including negatives, and they are all summed.
 part2 :: Text -> Answer
 part2 = show . sum . digits
