@@ -38,10 +38,12 @@ age-keygen -y ~/.age/aoc.key          # prints the age1... recipient
 gh variable set AOC_ANSWER_RECIPIENT --body age1...
 ```
 
-A **variable**, not a secret: a public key is public, and a variable is auditable. With it set, stage 8
-commits `answers/dayNN-partP.age` and the pull request body carries only the path and the decrypt
-command. Without it, the values appear in the pull request body as before — correct for a private
-repository, not for a public one.
+A **variable**, not a secret: a public key is public, and a variable is auditable. Stage 8 then commits
+`answers/dayNN-partP.age` and the pull request body carries only the path and the decrypt command.
+
+It is effectively **required**: a CI run with no recipient fails rather than print the answer, and a
+local run prints it to your terminal only. There is no code path that writes an answer into a pull
+request.
 
 ## 2. The bot token (not optional)
 

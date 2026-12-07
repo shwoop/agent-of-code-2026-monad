@@ -96,8 +96,8 @@ git pull && age -d -i ~/.age/aoc.key answers/day01-part1.age
 If the key is lost, the answers are not recoverable — but they are cheap to reproduce: requeue the
 issue and the same run recomputes them (about a cent). Do not commit the private key to recover it.
 
-If instead you *want* the values in the PR body, unset the variable:
-`gh variable delete AOC_ANSWER_RECIPIENT`.
+There is deliberately no way to make a pull request print the answer. Unsetting the variable does not
+do it either: a CI run then fails, and a local run prints the value to your terminal only.
 
 ## Langfuse shows nothing
 

@@ -31,6 +31,10 @@ Decrypt key lives at `~/.age/aoc.key` on the operator's machine and is never bac
 
 ## If encryption is unavailable
 
-When `AOC_ANSWER_RECIPIENT` is unset or `age` is missing, the runner puts the values in the pull
-request body instead, exactly as before. That is the correct behaviour for a private repository;
-`docs/runbook.md` says how to tell which mode a run used.
+There is no fallback that prints the answer in the clear. Three outcomes only:
+
+- `AOC_ANSWER_RECIPIENT` set and `age` works — ciphertext is committed (CI, normal case);
+- `AOC_ANSWER_RECIPIENT` unset **and running locally** — the values are printed to the operator's
+  terminal and never written into the pull request;
+- `AOC_ANSWER_RECIPIENT` set but encryption fails, or a CI run with no recipient — the run fails.
+  A published answer is worse than a failed run: requeue it, or run it locally to see the value.

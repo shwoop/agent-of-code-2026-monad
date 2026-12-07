@@ -492,7 +492,9 @@ fi
 
 # Where the answers go: ciphertext in the repository when a recipient is configured, otherwise the
 # pull request body. A public repository should always take the first path.
-ANSWER_SINK=body
+# There is no "publish the answer in the clear" path. Three outcomes only: ciphertext in the repo, a
+# local-only print for the operator, or a hard failure in CI.
+ANSWER_SINK=none
 answer_file=''
 if [ -n "${AOC_ANSWER_RECIPIENT:-}" ]; then
   if answer_file=$("$HELPERS/record-answers.sh" "$day" "$part" \
@@ -504,8 +506,14 @@ if [ -n "${AOC_ANSWER_RECIPIENT:-}" ]; then
     # silent downgrade on exactly the repository this protects: fail loudly.
     fail 'answer encryption failed although AOC_ANSWER_RECIPIENT is set; refusing to publish the answer'
   fi
+elif [ "$mode" = local ]; then
+  # The operator is at the keyboard, so showing the value here is the point of running locally. It is
+  # printed to the terminal and the log, and never written into the pull request.
+  ANSWER_SINK=local
+  log 'AOC_ANSWER_RECIPIENT not set: answers shown locally only, not published'
+  cat "$answers_plain" | sed 's/^/  /' | tee -a "$LOG" >&2
 else
-  log 'AOC_ANSWER_RECIPIENT not set; answers will appear in the pull request'
+  fail 'AOC_ANSWER_RECIPIENT is required in ci mode: the answer is never published in the clear'
 fi
 
 # --- stage 9: commit -------------------------------------------------------------------------
@@ -571,9 +579,10 @@ pr_body="$WORK/pr-body.md"
     printf 'Sample parity (safe to publish):\n\n'
     grep -o '(sample: `[^`]*`)' "$answers_plain" 2>/dev/null || true
     printf '\n'
+  elif [ "$ANSWER_SINK" = local ]; then
+    printf 'Computed and shown locally; deliberately not published here.\n\n'
   else
-    cat "$answers_md"
-    printf '\n'
+    printf 'Not recorded.\n\n'
   fi
   printf 'What changed\n\n```text\n'
   printf '%s\n' "$changed"
