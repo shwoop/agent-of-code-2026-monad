@@ -275,7 +275,7 @@ while read -r p want; do
   log "sample part $p: $got ok"
 done < <(sed 's/^\([12]\): /\1 /' "$fixture/expected.txt")
 
-changed=$(git status --porcelain | awk '{$1=""; sub(/^ /, ""); print}')
+changed=$(git status --porcelain --untracked-files=all | sed 's/^...//')
 if [ -z "$changed" ]; then
   fail 'the agent did not change any file'
 fi

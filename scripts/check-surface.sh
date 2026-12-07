@@ -43,7 +43,9 @@ esac
 
 denied=''
 for path in ${paths[@]+"${paths[@]}"}; do
-  # Deleted files are reported by git as the bare path; nothing to police there.
+  # `git status --porcelain` can report a directory with a trailing slash; strip it, and treat the
+  # directory itself as needing a matching directory pattern.
+  path=${path%/}
   [ -n "$path" ] || continue
   allowed=0
   while IFS= read -r pattern; do
