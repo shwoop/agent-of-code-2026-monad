@@ -500,7 +500,9 @@ if [ -n "${AOC_ANSWER_RECIPIENT:-}" ]; then
     ANSWER_SINK=file
     log "answers encrypted to $answer_file"
   else
-    log 'answer encryption failed; answers will appear in the pull request'
+    # A recipient is configured, so ciphertext is expected. Publishing the answer instead would be a
+    # silent downgrade on exactly the repository this protects: fail loudly.
+    fail 'answer encryption failed although AOC_ANSWER_RECIPIENT is set; refusing to publish the answer'
   fi
 else
   log 'AOC_ANSWER_RECIPIENT not set; answers will appear in the pull request'
