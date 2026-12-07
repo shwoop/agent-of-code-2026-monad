@@ -27,6 +27,7 @@ library
     Aoc.Days
     Aoc.Input
     Aoc.Days.Day01
+    Aoc.Days.Day07
   build-depends:
     base >=4.18 && <5,
     containers,
