@@ -472,6 +472,15 @@ else
   fi
 fi
 
+# Advisory triage: opt-in (AOC_TRIAGE=1) and silent on any failure. It reports a probability, never
+# a verdict, and never changes a label.
+triage=''
+if [ "${AOC_TRIAGE:-0}" = 1 ] && [ -n "${TYPESAFE_API_KEY:-}" ]; then
+  triage=$(node "$HELPERS/jev-triage.mjs" --brief "$WORK/brief.md" --repo "$REPO_ROOT" \
+    --base origin/main 2>>"$LOG" || true)
+  [ -z "$triage" ] || log "jev: $triage"
+fi
+
 pr_body="$WORK/pr-body.md"
 {
   printf '## Day %s part %s — agent proposal\n\n' "$day2" "$part"
@@ -490,6 +499,9 @@ pr_body="$WORK/pr-body.md"
     printf -- '- langfuse: not linked (tracing off, or the trace had not landed)\n'
   fi
   printf -- '- real input: %s\n\n' "$([ "$AOC_HAVE_INPUT" = 1 ] && printf 'used' || printf 'not available (no AOC_SESSION)')"
+  if [ -n "$triage" ]; then
+    printf -- '- jev triage (advisory, not a gate): %s\n\n' "$triage"
+  fi
   printf 'Reviewer checklist\n\n'
   printf -- '- [ ] answers pasted into adventofcode.com by me\n'
   printf -- '- [ ] the module haddock explains the approach\n'

@@ -432,59 +432,86 @@ no branch behind; runbook covers each scenario you actually hit.
 
 ## Progress
 
-Legend: `[ ]` todo · `[~]` in progress · `[x]` done and verified
+Legend: `[x]` done and verified · `[~]` built, verification blocked on something outside the repo ·
+`[ ]` todo
 
 ### M0 Bootstrap
-- [ ] M0.1 Repo hygiene: `.gitignore`, `README.md`, `cabal.project`, `aoc2026.cabal`
-- [ ] M0.2 `Aoc.Day` contract + `Aoc.Input` helpers
-- [ ] M0.3 Fake day + fixtures + `Spec` + `RegistrySpec`
-- [ ] M0.4 `app/Main.hs` CLI + `Aoc.Days` registry
-- [ ] M0.5 `.github/workflows/ci.yml` green with cache hit
+- [x] M0.1 Repo hygiene: `.gitignore`, `README.md`, `cabal.project`, `aoc2026.cabal`
+- [x] M0.2 `Aoc.Day` contract + `Aoc.Input` helpers
+- [x] M0.3 Fake day + fixtures + `Spec` + `RegistrySpec` (and the suite provably goes red)
+- [x] M0.4 `app/Main.hs` CLI + `Aoc.Days` registry
+- [x] M0.5 `.github/workflows/ci.yml` green, cache hit on the second run
 
 ### M1 Intake
-- [ ] M1.1 `scripts/setup-labels.sh` (nine labels, idempotent)
-- [ ] M1.2 `.github/ISSUE_TEMPLATE/day.yml` with `<!-- aoc: -->` header
-- [ ] M1.3 `scripts/parse-issue.sh` + three fixtures in `docs/fixtures/`
-- [ ] M1.4 `scripts/agent-run.sh` stages 0–1 with `--dry-run`
-- [ ] M1.5 `agent.yml` dispatcher (label transitions only)
+- [x] M1.1 `scripts/setup-labels.sh` (nine labels, idempotent)
+- [x] M1.2 `.github/ISSUE_TEMPLATE/day.yml`
+- [x] M1.3 `scripts/parse-issue.sh` + four fixtures in `docs/fixtures/`
+- [x] M1.4 `scripts/agent-run.sh` stages 0–1 with `--dry-run`
+- [x] M1.5 `agent.yml` dispatcher: issue #1 went new → claimed → in-progress, green run
 
 ### M2 Agent loop (local)
-- [ ] M2.1 `.pi/AGENTS.md` + `.pi/settings.json` + `.env.example`
-- [ ] M2.2 `scripts/fetch-input.sh` (cached, fails soft)
-- [ ] M2.3 `scripts/new-day.sh` scaffold
-- [ ] M2.4 pi invocation (hermetic, json events, 25m timeout)
-- [ ] M2.5 verify → answers → commit → PR → report
-- [ ] M2.6 `docs/runs/m2-retro.md` + tightened brief
+- [x] M2.1 `.pi/AGENTS.md` + `.pi/settings.json` + `.env.example`
+- [x] M2.2 `scripts/fetch-input.sh` (cached, fails soft)
+- [x] M2.3 `scripts/new-day.sh` (owns the registry *and* the cabal module list)
+- [x] M2.4 pi invocation (hermetic in CI, JSON events, 25m timeout)
+- [x] M2.5 verify → answers → commit → PR → report (PR #2, 5 turns, $0.0014)
+- [x] M2.6 `docs/runs/m2-retro.md` + tightened brief
 
 ### M3 CI parity
-- [ ] M3.1 `AOC_BOT_TOKEN` + secrets
-- [ ] M3.2 full `agent.yml` (cache, artifacts)
-- [ ] M3.3 branch protection with required `build`
-- [ ] M3.4 `revise.yml` `--continue` loop
+- [~] M3.1 `AOC_BOT_TOKEN` + secrets — **needs you**: `OPENROUTER_API_KEY`, `AOC_SESSION`,
+      `LANGFUSE_*`, and the fine-grained PAT (`docs/GITHUB_SETUP.md` §1–2)
+- [x] M3.2 full `agent.yml` (toolchain, cache, artifacts) — verified by a stage-limited dispatch
+      that ran parse → guard → branch → scaffold → input with no model call
+- [~] M3.3 branch protection — **needs you**: `docs/GITHUB_SETUP.md` §3 (one `gh api` call, once the
+      PAT exists so `build` can actually run on bot PRs)
+- [x] M3.4 `revise.yml` + `--revise` + `scripts/collect-feedback.sh`, verified locally twice:
+      feedback collected, agent edited exactly what was asked, branch restored
 
 ### M4 Langfuse
-- [ ] M4.1 extension skeleton (no-op without keys)
-- [ ] M4.2 generation spans with usage + cost
-- [ ] M4.3 tool + turn spans
-- [ ] M4.4 batched OTLP flush + trace URL in PR
-- [ ] M4.5 cost parity verified; fallback documented if used
+- [x] M4.1 official plugin installed into the effective agent dir (design change, see PLAN §8)
+- [x] M4.2 generations with tokens and cost — landed, tagged `environment=aoc-agent`
+- [x] M4.3 tool and turn spans
+- [x] M4.4 `scripts/langfuse-link.sh` + the link in PR #2's body
+- [x] M4.5 cost parity checked against `pi-events.jsonl`; fallback not needed
 
 ### M5 git-ai
-- [ ] M5.1 local hooks + attribution verified
-- [ ] M5.2 CI hooks + notes push
-- [ ] M5.3 `git-ai ci github install` + fresh-clone verification
+- [x] M5.1 local: `git-ai stats c3de034` → 0% human / 31% untracked / 69% AI
+- [~] M5.2 CI hooks + notes push wired; end-to-end proof needs a bot PR
+- [x] M5.3 `git-ai ci github install` → `.github/workflows/git-ai.yaml`, kept as generated
+      (wrapped to 80 columns, marked so a regeneration is reviewed)
 
 ### M6 Jev (advisory)
-- [ ] M6.1 `scripts/jev-triage.mjs`
-- [ ] M6.2 runner + PR comment + Langfuse score
+- [~] M6.1 `scripts/jev-triage.mjs` — **needs you**: the request shape is a guess; confirm it
+      against your TypeSafe docs or set `TYPESAFE_URL`
+- [x] M6.2 wired into the runner, opt-in (`AOC_TRIAGE=1`), silent on failure, never a gate
 
 ### M7 Hardening
-- [ ] M7.1 `infra/Dockerfile` + GHCR publish
-- [ ] M7.2 `scripts/allowed-paths.txt` + `make check-surface` in `ci.yml`
-- [ ] M7.3 `.agent-notes.md` → `aoc:failed`; hung-run handling
-- [ ] M7.4 `docs/runbook.md`
-- [ ] M7.5 spend visibility per issue
+- [~] M7.1 `infra/Dockerfile` + `.github/workflows/image.yml` written; **needs you** to dispatch a
+      build (it is a 20-minute first build) before `agent.yml` can pin `container:`
+- [x] M7.2 `scripts/allowed-paths.txt` + `check-surface.sh`, enforced twice: in the runner before
+      committing and in `ci.yml` on the whole pull request
+- [x] M7.3 `.agent-notes.md` → failure comment path; hung-run handling (25m/45m); `requeue-issue.sh`
+- [x] M7.4 `docs/runbook.md`
+- [x] M7.5 spend visibility: cost in the log and in every PR body, six decimals
 
 ### M8 First real day
 - [ ] M8.1 Day 1 filed, solved, merged, submitted by hand
 - [ ] M8.2 three-day retrospective folded back into `docs/PLAN.md`
+
+## Where this stopped
+
+Everything that can be verified without credentials is built and was exercised: the Cabal project and
+its gates, the label state machine on a live issue, the full local solve, the revise loop, Langfuse
+traces and their link, git-ai attribution locally, and the CI toolchain up to the model call.
+
+Five things need a human, all of them credentials or a spend decision:
+
+1. Repository secrets, above all `OPENROUTER_API_KEY` — without it the CI solve fails at stage 6
+   by design (`the model returned an error`).
+2. The fine-grained PAT, without which bot pull requests never get a `build` check.
+3. `AOC_SESSION`, without which runs are sample-only and produce no real answers.
+4. Confirmation of the TypeSafe request shape (`TYPESAFE_URL`).
+5. A first container build, if you want the pinned image rather than `haskell-actions/setup`.
+
+Pull request #2 is the harness smoke test on an intentionally fake day. Review or close it; the real
+Day 7 will replace it.

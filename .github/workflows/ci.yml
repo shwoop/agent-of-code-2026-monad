@@ -56,6 +56,18 @@ jobs:
       - name: Test
         run: cabal test all
 
+      # The same allowlist the runner enforces before committing, applied to the
+      # pull request as a whole. One definition, two enforcers.
+      - name: Check the file surface
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet --depth=1 origin "$BASE_REF"
+          git diff --name-only "origin/$BASE_REF...HEAD" \
+            | scripts/check-surface.sh
+
       - name: CLI smoke test
         run: |
           set -euo pipefail
