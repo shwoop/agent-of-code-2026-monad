@@ -1,0 +1,21 @@
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_8990d863ce68d6 270-273,275,509-511
+scripts/collect-feedback.sh
+  s_a256fae74b89b1::t_9846621252d4ad 4-10,12-15,21-24,30-35,44-48,50-53,57-61,64-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a3fd6b01df9ab5e3e695a81972412fd61ee3f0f2",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
