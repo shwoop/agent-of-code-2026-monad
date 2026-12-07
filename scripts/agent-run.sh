@@ -577,7 +577,7 @@ pr_body="$WORK/pr-body.md"
     printf 'pull request, so that publishing the repository does not spoil the puzzle.\n\n'
     printf '    age -d -i ~/.age/aoc.key %s\n\n' "$answer_file"
     printf 'Sample parity (safe to publish):\n\n'
-    grep -o '(sample: `[^`]*`)' "$answers_plain" 2>/dev/null || true
+    grep -o '(sample: [^)]*)' "$answers_plain" 2>/dev/null || true
     printf '\n'
   elif [ "$ANSWER_SINK" = local ]; then
     printf 'Computed and shown locally; deliberately not published here.\n\n'
