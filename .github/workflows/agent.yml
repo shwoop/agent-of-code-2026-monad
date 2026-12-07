@@ -1,40 +1,52 @@
 name: agent
 
-# Two ways in, both deliberate:
-#   * a human adds `aoc:ready` to a filed issue (the normal path)
-#   * a manual dispatch, which is how you re-run one issue without touching
-#     labels, and how this workflow is tested up to a given stage
+# One workflow, one job, two entry points. `issues: labeled` fires for every
+# label on every issue, and a workflow run is created before any `if:` is
+# evaluated -- so a second workflow listening to the same event doubles the
+# noise in the Actions list without ever doing work. Solving and revising are
+# the same pipeline anyway (agent-run.sh --revise), so they live here.
+#
+#   * a human adds `aoc:ready`             -> solve
+#   * a human adds `aoc:changes-requested` -> revise the open pull request
+#   * a manual dispatch                    -> either, and the way this is
+#     tested up to a given stage without spending model tokens
 on:
   issues:
     types: [labeled]
   workflow_dispatch:
     inputs:
       issue:
-        description: 'Issue number to solve'
+        description: 'Issue number'
         required: true
       stage_max:
         description: 'Stop after this stage (99 = run everything)'
         required: false
         default: '99'
+      revise:
+        description: 'Revise the open pull request instead of solving fresh'
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
 
 permissions:
   contents: write
   issues: write
   pull-requests: write
 
-# One run per issue, ever. Not cancelled: a half-finished run that lost its
-# lock is worse than one that runs to completion.
+# One run per issue. Cancel is off: a half-finished run that lost its lock is
+# worse than one that runs to completion. GitHub keeps at most one running and
+# one pending run per group, so re-adding a label while a run is in flight can
+# only queue a replacement, never start a second agent on the same issue.
 concurrency:
   group: aoc-issue-${{ github.event.issue.number || inputs.issue }}
   cancel-in-progress: false
 
 jobs:
-  solve:
-    # `issues: labeled` fires for every label, so filter here. A dispatch is
-    # already explicit.
+  agent:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event.label.name == 'aoc:ready'
+      github.event.label.name == 'aoc:ready' ||
+      github.event.label.name == 'aoc:changes-requested'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -68,9 +80,9 @@ jobs:
           pi --version
 
       # AI-authorship attribution. The installer path is the one
-      # `git-ai ci github install` puts in the generated Git AI workflow,
-      # so the two cannot drift. Hooks are best-effort: attribution is
-      # useful, but a missing hook must not fail a solve.
+      # `git-ai ci github install` puts in the generated Git AI workflow, so
+      # the two cannot drift. Hooks are best-effort: attribution is useful, but
+      # a missing hook must not fail a run.
       - name: Install git-ai
         run: |
           set -euo pipefail
@@ -106,8 +118,30 @@ jobs:
           cabal update \
             || echo "::warning::cabal update failed; using cached index"
 
-      # git-ai is installed here once M5.3 has settled the install path and the
-      # notes-push story; `git-ai ci github install` generates its own workflow.
+      # Label name and dispatch input become env here, never interpolated into
+      # the shell, and are turned into the one optional flag the runner takes.
+      - name: Decide mode
+        env:
+          LABEL: ${{ github.event.label.name }}
+          REVISE_INPUT: ${{ inputs.revise }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+        run: |
+          set -euo pipefail
+          if [ "$LABEL" = 'aoc:changes-requested' ] \
+            || [ "$REVISE_INPUT" = 'true' ]; then
+            args='--revise'
+            kind='revise'
+          else
+            args=''
+            kind='run'
+          fi
+          # GITHUB_ENV only reaches later steps, so the artifact name is built
+          # here from the shell variables rather than from $KIND.
+          {
+            echo "AGENT_ARGS=$args"
+            echo "KIND=$kind"
+            echo "ARTIFACT_NAME=agent-$kind-$ISSUE"
+          } >> "$GITHUB_ENV"
 
       - name: Solve
         env:
@@ -125,17 +159,20 @@ jobs:
           AOC_PUSH_TOKEN: ${{ secrets.AOC_BOT_TOKEN }}
         run: |
           set -euo pipefail
-          bash ./scripts/agent-run.sh "$ISSUE" ci --stage-max "$STAGE_MAX"
+          # shellcheck disable=SC2086  # AGENT_ARGS: one flag or empty
+          bash ./scripts/agent-run.sh "$ISSUE" ci \
+            --stage-max "$STAGE_MAX" $AGENT_ARGS
 
       # actions/upload-artifact v7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: agent-run-${{ github.event.issue.number || inputs.issue }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: |
             ${{ runner.temp }}/aoc/*/run.log
             ${{ runner.temp }}/aoc/*/pi-events.jsonl
             ${{ runner.temp }}/aoc/*/brief.md
+            ${{ runner.temp }}/aoc/*/feedback.md
             ${{ runner.temp }}/aoc/*/pr-body.md
           if-no-files-found: warn
           retention-days: 30

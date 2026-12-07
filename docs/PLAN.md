@@ -109,7 +109,7 @@ One Cabal package, no library consumers, no TH, no codegen.
 │   ├── ISSUE_TEMPLATE/day.yml        -- structured task intake
 │   ├── workflows/ci.yml              -- build + test on every PR
 │   ├── workflows/agent.yml           -- issue → PR
-│   ├── workflows/revise.yml          -- label → re-run on existing PR branch
+│   ├── workflows/agent.yml           -- label → solve or revise (one job, two modes)
 │   └── workflows/git-ai.yml          -- installed by `git-ai ci github install`
 └── PLAN.md
 ```
@@ -212,7 +212,7 @@ Auto-label on create: `aoc:new`.
 | `aoc:claimed` | runner, immediately | lock; assignee = bot account |
 | `aoc:in-progress` | runner | pi is running |
 | `aoc:pr-open` | runner | PR awaiting your review |
-| `aoc:changes-requested` | **you** | triggers `revise.yml` on the existing branch |
+| `aoc:changes-requested` | **you** | triggers a revise run on the existing branch |
 | `aoc:done` | merge automation | merged |
 | `aoc:failed` | runner | agent gave up or verify failed; comment explains |
 | `aoc:hard` | you | escalate model for this issue (`aoc:ready` + `aoc:hard`) |
@@ -277,7 +277,7 @@ Notes on each flag, because these are the ones that bite:
   which is worse because it is global.)
 - `--tools ...` allowlist: no `webfetch`, no `codemode`, no MCP. The agent edits files and runs cabal.
   Network still exists through `bash`; the CI job container is the real boundary.
-- `--session-id aoc-<issue>`: deterministic, so `revise.yml` can `--continue` the same conversation and you
+- `--session-id aoc-<issue>`: deterministic, so a revise run can resume the same conversation and you
   can find the run locally with `pi --session aoc-42`.
 - Pi is told not to commit: **the script commits**, so authorship and messages are consistent.
 - Wrap with `timeout 25m` inside a `timeout-minutes: 30` step.
@@ -416,7 +416,7 @@ trigger further workflows — so `ci.yml` would never run on the agent's PR. Fix
 (`AOC_BOT_TOKEN`: contents, issues, pull-requests: write) for checkout, push and `gh pr create`. Add a
 branch-protection rule requiring `build` to pass, and the agent's PRs become normal PRs.
 
-### 6.3 `revise.yml` — your review drives the next turn
+### 6.3 The revise path (`agent.yml --revise`) — your review drives the next turn
 
 Trigger: `issues: [labeled]` on `aoc:changes-requested`.
 
@@ -690,7 +690,7 @@ M5 **git-ai** — Phase B above.
 M6 **Jev** — triage script, non-gating.
 *Verify:* the comment appears and a score lands on the trace.
 
-M7 **Hardening** — container image, allowed-file-set enforcement, `revise.yml`, `.agent-notes.md` handling,
+M7 **Hardening** — container image, allowed-file-set enforcement, the revise path, `.agent-notes.md` handling,
 failure labels, a `docs/runbook.md` (what to do when a run hangs, when the input fetch 429s, when the agent
 rewrites the cabal file).
 
