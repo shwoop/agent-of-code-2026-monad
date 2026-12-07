@@ -542,78 +542,50 @@ the `pi-subagents` extension, and the value for a one-file change is negative.
 
 ---
 
-## 8. Langfuse tracing (`extensions/langfuse-otel.ts`)
+## 8. Langfuse tracing
 
-Pi has no built-in OTel exporter, but it has the events we need. Langfuse ingests OTLP/HTTP JSON at
-`{LANGFUSE_HOST}/api/public/otel/v1/traces` with `Authorization: Basic base64(pk:sk)`. So: one ~150-line
-extension, **zero dependencies** (use the global `fetch`), no-op when the keys are absent.
+**Design change (made during implementation):** the original plan for this section was a bespoke
+~150-line OTLP extension. That was unnecessary — Langfuse publishes an official plugin for Pi
+(`@langfuse/pi-observability-plugin`) which records prompts, turns, model generations with tokens and
+cost, and tool calls. It is pinned, installed, and configured instead of reimplemented. Less code,
+maintained by the people who own the schema.
 
-| Pi event | Trace action |
-|---|---|
-| `session_start` / `agent_start` | mint a 32-hex trace id; keep `traceId`, day, part, issue in memory; annotate with `aoc.day`, `aoc.part`, `github.issue` |
-| `message_end` (assistant) | one OTLP span, `langfuse.observation.type=generation`, `gen_ai.request.model`, input/output tokens, cache read/write tokens, `usage.cost.total` |
-| `tool_execution_start` / `_end` | child span `tool.<name>`, `durationMs`, `isError`, tool-call id as span id |
-| `turn_start` / `turn_end` | parent span per turn, so Langfuse's waterfall matches the agent's loop |
-| `session_shutdown` | flush one batched POST; log the resulting trace URL to stdout for the PR body |
+### How it is wired
 
-Skeleton:
+- `scripts/agent-run.sh` installs `npm:@langfuse/pi-observability-plugin@0.1.2` into the *effective
+  agent directory*: the hermetic `$WORK/pi-agent` in CI, the operator's own `~/.pi/agent` locally.
+- Credentials come from the environment, which takes precedence over the plugin's config file:
+  `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`.
+- `LANGFUSE_TRACING_ENVIRONMENT` defaults to `aoc-agent`, so agent runs are separable from
+  interactive sessions in the Langfuse UI. `AOC_TRACE=0` disables tracing for one run.
+- **Tracing failure must never fail a run.** The install is non-fatal (a failed install logs one line
+  and the run continues untraced), and an exception record Action annotates the exception.
+- `scripts/langfuse-link.sh` prints a UI link to the trace after the run: it asks the API for the
+  newest observation in `aoc-agent` since the run started, resolves the project id, and builds
+  `${LANGFUSE_BASE_URL}/project/<id>/traces/<traceId>`. Best-effort: no keys, no match, or an API
+  error all mean "no link", exit 0.
+- The link goes into the PR body. When it is missing the body says so rather than claiming a trace.
 
-```ts
-import type { ExtensionAPI } from "@earendil-works/pi-ai";
+### What this cannot do
 
-const host = process.env.LANGFUSE_HOST ?? "https://cloud.langfuse.com";
-const enabled = Boolean(process.env.LANGFUSE_PUBLIC_KEY && process.env.LANGFUSE_SECRET_KEY);
-const auth = enabled ? "Basic " + Buffer.from(
-  `${process.env.LANGFUSE_PUBLIC_KEY}:${process.env.LANGFUSE_SECRET_KEY}`).toString("base64") : "";
+The plugin derives the Langfuse session id from Pi's own session uuid, not from our
+`--session-id aoc-<issue>`, so an issue number is **not** a searchable session key. Identification is
+by environment plus time window plus model, which is exactly what `langfuse-link.sh` does. Do not
+promise a reader that `aoc-42` identifies a trace.
 
-export default function (pi: ExtensionAPI) {
-  const spans: any[] = [];
-  let traceId = randomHex(32);
+### Verified
 
-  pi.on("agent_start", async (e, ctx) => {
-    if (!enabled) return;
-    spans.push(span(traceId, randomHex(16), undefined, "aoc-run", Date.now(), {
-      "langfuse.trace.name": `aoc ${process.env.AOC_DAY}/${process.env.AOC_PART}`,
-      "aoc.day": process.env.AOC_DAY, "github.issue": process.env.AOC_ISSUE,
-    }));
-  });
+- Plugin installs into a fresh `--agent-dir` and loads (`pi --agent-dir … install` → `pi list`).
+- A run with the hermetic agent dir and env credentials produced observations tagged
+  `environment=aoc-agent`, and the run itself exited 0 with the expected output.
+- `scripts/langfuse-link.sh --since <20 minutes ago> --environment aoc-agent` returned a real
+  `cloud.langfuse.com/project/<id>/traces/<traceId>` URL.
 
-  pi.on("message_end", async (e, ctx) => {
-    if (!enabled || e.message.role !== "assistant") return;
-    const u: any = e.message.usage ?? {};
-    spans.push(span(traceId, randomHex(16), runSpanId, "generation", Date.now(), {
-      "langfuse.observation.type": "generation",
-      "gen_ai.request.model": u.model ?? ctx.model?.id ?? "unknown",
-      "gen_ai.usage.input_tokens": u.input ?? 0,
-      "gen_ai.usage.output_tokens": u.output ?? 0,
-      "gen_ai.usage.cache_read_tokens": u.cacheRead ?? 0,
-      "gen_ai.usage.cache_write_tokens": u.cacheWrite ?? 0,
-      "langfuse.observation.cost_details": JSON.stringify({ total: u.cost?.total ?? 0 }),
-    }));
-  });
+### Still to do
 
-  pi.on("session_shutdown", async () => {
-    if (!enabled || !spans.length) return;
-    await fetch(`${host}/api/public/otel/v1/traces`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: auth },
-      body: JSON.stringify({ resourceSpans: [toOtlp(spans, { service: "aoc-agent" })] }),
-    }).catch(() => {});
-  });
-}
-```
-
-Two things to verify while building it (don't trust this doc): the exact `usage` field names on
-`e.message.usage` for OpenRouter-served models, and the OTLP `resourceSpans` shape Langfuse expects.
-`examples/extensions/debug-provider.ts` in the Pi install prints raw provider events if the usage numbers
-look wrong. Fallback if OTLP is fiddly: Langfuse's legacy `/api/public/ingestion` batch endpoint with
-`trace-create`/`generation-create` events — uglier, well-documented, same outcome.
-
-Env wiring: `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, plus `AOC_DAY`/`AOC_PART`/
-`AOC_ISSUE` exported by the runner. Local runs: put the keys in `.env` and run
-`set -a; . ./.env; set +a` (never commit `.env`; add to `.gitignore`).
-
----
+- Preinstall the plugin in the CI container image (M7.1) so a cold run does not spend seconds on npm.
+- Decide whether `environment` should distinguish `ci` from `local` (`ci` is already set there by the
+  workflow, which is enough).
 
 ## 9. git-ai
 

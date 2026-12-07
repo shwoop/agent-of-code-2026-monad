@@ -271,6 +271,37 @@ if has_label aoc:hard; then
   log "escalated model: $PI_MODEL (aoc:hard)"
 fi
 log "model=$PI_MODEL thinking=$PI_THINKING provider=$PI_PROVIDER"
+run_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+# --- tracing ---------------------------------------------------------------------------------
+# The official Langfuse plugin is installed into the effective agent directory: the hermetic one in
+# CI, the operator's own locally. Installing (rather than passing -e npm:...) means a network blip
+# costs the trace, not the run, because a failed install is only logged.
+AOC_TRACED=0
+if [ "${AOC_TRACE:-1}" = 1 ] && [ -n "${LANGFUSE_PUBLIC_KEY:-}" ] && [ -n "${LANGFUSE_SECRET_KEY:-}" ]
+then
+  export LANGFUSE_TRACING_ENVIRONMENT="${LANGFUSE_TRACING_ENVIRONMENT:-aoc-agent}"
+  pi_dir_args=''
+  if [ "$mode" = ci ]; then
+    mkdir -p "$WORK/pi-agent"
+    pi_dir_args="--agent-dir $WORK/pi-agent"
+  fi
+  # shellcheck disable=SC2086  # pi_dir_args is one optional flag pair or nothing
+  has_plugin() { pi $pi_dir_args list 2>/dev/null | grep -q 'pi-observability-plugin'; }
+  install_plugin() { pi $pi_dir_args install "$LANGFUSE_PLUGIN" >>"$LOG" 2>&1; }
+  if has_plugin; then
+    AOC_TRACED=1
+    log "langfuse: plugin present (environment $LANGFUSE_TRACING_ENVIRONMENT)"
+  elif install_plugin; then
+    AOC_TRACED=1
+    log "langfuse: plugin installed (environment $LANGFUSE_TRACING_ENVIRONMENT)"
+  else
+    log 'langfuse: plugin install failed, continuing untraced'
+  fi
+else
+  log 'langfuse: tracing off (no keys, or AOC_TRACE=0)'
+fi
+export AOC_TRACED
 
 run_pi() {
   # `--continue` needs a previous session for this id. In CI the agent directory is fresh on every
@@ -286,7 +317,6 @@ run_pi() {
     --tools "$PI_TOOLS" --approve \
     --session-id "aoc-$issue" \
     $continue_args \
-    -e "$LANGFUSE_PLUGIN" \
     "$@" \
     "@$WORK/brief.md" "$PI_INSTRUCTIONS"
 }
@@ -330,6 +360,19 @@ cost=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "assist
 # Floating-point totals print as 0.0014048139999999999; round for anything a human reads.
 cost=$(awk -v c="$cost" 'BEGIN { printf "%.6f", c + 0 }')
 log "agent done: turns=$turns cost=\$$cost"
+
+trace_url=''
+if [ "$AOC_TRACED" = 1 ] && [ -z "${LANGFUSE_PI_PARENT_TRACE_ID:-}" ]; then
+  # The plugin flushes on shutdown; give the API a moment before asking for the newest trace.
+  sleep 5
+  trace_url=$(bash scripts/langfuse-link.sh --since "$run_started" \
+    --environment "$LANGFUSE_TRACING_ENVIRONMENT" --model "$PI_MODEL" 2>/dev/null || true)
+  if [ -n "$trace_url" ]; then
+    log "langfuse: $trace_url"
+  else
+    log 'langfuse: trace not found yet (this is not fatal)'
+  fi
+fi
 
 # --- stage 7: verify -------------------------------------------------------------------------
 stage 7 verify
@@ -412,7 +455,12 @@ pr_body="$WORK/pr-body.md"
   printf -- '- `cabal build all` — pass\n- `cabal test all` — pass\n'
   printf -- '- sample parity — pass for every requested part\n\nRun\n\n'
   printf -- '- model: `%s`  ·  turns: %s  ·  cost: $%s\n' "$PI_MODEL" "$turns" "$cost"
-  printf -- '- pi session: `aoc-%s`  ·  langfuse: tagged by that session id\n' "$issue"
+  printf -- '- pi session: `aoc-%s`\n' "$issue"
+  if [ -n "$trace_url" ]; then
+    printf -- '- langfuse: %s\n' "$trace_url"
+  else
+    printf -- '- langfuse: not linked (tracing off, or the trace had not landed)\n'
+  fi
   printf -- '- real input: %s\n\n' "$([ "$AOC_HAVE_INPUT" = 1 ] && printf 'used' || printf 'not available (no AOC_SESSION)')"
   printf 'Reviewer checklist\n\n'
   printf -- '- [ ] answers pasted into adventofcode.com by me\n'
