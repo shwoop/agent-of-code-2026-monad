@@ -50,20 +50,31 @@ log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG"; }
 
 # --- gh helpers ------------------------------------------------------------------------------
 # Every mutation goes through these so --dry-run is trustworthy: nothing else may call gh for
-# writes, and reads are skipped entirely when a fixture is supplied.
+# writes, and reads are skipped entirely when a fixture is supplied. Failures are surfaced on
+# stderr, because a silent exit code is the hardest thing to debug from a CI log.
 ghw() {
   if [ "$dry_run" = 1 ]; then
     printf '  [dry-run] gh %s\n' "$*" | tee -a "$LOG"
-  else
-    gh "$@" 2>&1 | tee -a "$LOG" >/dev/null
+    return 0
   fi
+  local out
+  if ! out=$(gh "$@" 2>&1); then
+    printf 'gh %s failed:\n%s\n' "$*" "$out" | tee -a "$LOG" >&2
+    return 1
+  fi
+  printf '%s\n' "$out" >>"$LOG"
 }
 
 label_add() { log "label +$1"; ghw issue edit "$issue" --add-label "$1"; }
 label_remove() { log "label -$1"; ghw issue edit "$issue" --remove-label "$1"; }
-comment() { log "comment"; if [ "$dry_run" = 1 ]; then ghw issue comment "$issue" --body "$1"; else
-  gh issue comment "$issue" --body "$1" >>"$LOG" 2>&1
-fi; }
+comment() {
+  log 'comment'
+  if [ "$dry_run" = 1 ]; then
+    ghw issue comment "$issue" --body "$1"
+  else
+    ghw issue comment "$issue" --body "$1"
+  fi
+}
 
 has_label() {
   if [ -n "$from_file" ]; then
@@ -103,7 +114,7 @@ stage() {
 
 on_error() {
   local code=$?
-  fail "unexpected error in stage ${AOC_STAGE:-?} (${AOC_STAGE_NAME:-?}), exit $code"
+  fail "unexpected error in stage ${AOC_STAGE:-?} (${AOC_STAGE_NAME:-?}) while running: ${BASH_COMMAND} (exit $code)"
 }
 trap on_error ERR
 
@@ -136,8 +147,10 @@ fi
 label_remove aoc:ready || true
 label_add aoc:claimed
 label_add aoc:in-progress
-if [ -z "$from_file" ]; then
-  ghw issue edit "$issue" --add-assignee @me
+if [ -z "$from_file" ] && [ -n "${AOC_ASSIGNEE:-}" ]; then
+  # Only when the token can resolve a login: the default GITHUB_TOKEN belongs to an app, and
+  # `@me` does not resolve for an app. The label, not the assignee, is the lock either way.
+  ghw issue edit "$issue" --add-assignee "$AOC_ASSIGNEE"
 fi
 comment "Claimed by run \`$RUN_ID\` ($mode)."
 
