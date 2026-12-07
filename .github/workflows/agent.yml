@@ -34,4 +34,4 @@ jobs:
           # labels. M3 removes this cap once the agent, toolchain and
           # secrets land.
           AOC_STAGE_MAX: '1'
-        run: ./scripts/agent-run.sh "$ISSUE" ci
+        run: bash ./scripts/agent-run.sh "$ISSUE" ci
