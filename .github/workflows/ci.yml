@@ -82,9 +82,9 @@ jobs:
           fi
           printf '%s\n' "$files" | scripts/check-surface.sh
 
-      # The suite links the library; this proves the executable runs. Deliberately
-      # content-free: asserting a day's answer here hardcodes a fixture that the
-      # real solution replaces (day 1 part 1 broke the old `= 15` check).
+      # The suite links the library; this proves the executable runs. It is
+      # deliberately content-free: asserting a day's answer here hardcodes a
+      # fixture that the real solution replaces (day 1 broke the old `= 15`).
       - name: CLI smoke test
         run: |
           set -euo pipefail
