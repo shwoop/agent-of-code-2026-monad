@@ -390,7 +390,7 @@ cost=$(awk -v c="$cost" 'BEGIN { printf "%.6f", c + 0 }')
 log "agent done: turns=$turns cost=\$$cost"
 
 trace_url=''
-if [ "$AOC_TRACED" = 1 ] && [ -z "${LANGFUSE_PI_PARENT_TRACE_ID:-}" ]; then
+if [ "$AOC_TRACED" = 1 ]; then
   # The plugin flushes on shutdown; give the API a moment before asking for the newest trace.
   sleep 5
   trace_url=$(bash "$HELPERS/langfuse-link.sh" --since "$run_started" \
