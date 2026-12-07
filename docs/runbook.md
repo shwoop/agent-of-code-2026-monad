@@ -74,6 +74,21 @@ Cause: the PR was opened with `GITHUB_TOKEN`, and GitHub does not run workflows 
 that token. Set `AOC_BOT_TOKEN` (see `docs/GITHUB_SETUP.md`). The fallback exists so a fresh clone
 still works; it just cannot get checks on its own PRs.
 
+## The answers are not in the pull request
+
+That is the encrypted-answers mode (`AOC_ANSWER_RECIPIENT` is set). The values are in
+`answers/dayNN-partP.age` on the branch:
+
+```bash
+git pull && age -d -i ~/.age/aoc.key answers/day01-part1.age
+```
+
+If the key is lost, the answers are not recoverable — but they are cheap to reproduce: requeue the
+issue and the same run recomputes them (about a cent). Do not commit the private key to recover it.
+
+If instead you *want* the values in the PR body, unset the variable:
+`gh variable delete AOC_ANSWER_RECIPIENT`.
+
 ## Langfuse shows nothing
 
 You will see: `langfuse: not linked (tracing off, or the trace had not landed)` in the PR body.

@@ -72,6 +72,16 @@ jobs:
         with:
           node-version: '24'
 
+      # age encrypts answers before commit; a public key cannot leak.
+      - name: Install age
+        run: |
+          set -euo pipefail
+          command -v age >/dev/null 2>&1 || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq age
+          }
+          age --version
+
       - name: Install pi
         run: |
           set -euo pipefail
@@ -157,6 +167,8 @@ jobs:
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           AOC_WORK_ROOT: ${{ runner.temp }}/aoc
           AOC_PUSH_TOKEN: ${{ secrets.AOC_BOT_TOKEN }}
+          # A repository *variable*, not a secret: it is a public key.
+          AOC_ANSWER_RECIPIENT: ${{ vars.AOC_ANSWER_RECIPIENT }}
         run: |
           set -euo pipefail
           # shellcheck disable=SC2086  # AGENT_ARGS: one flag or empty

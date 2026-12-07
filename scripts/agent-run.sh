@@ -445,7 +445,9 @@ log 'verify ok'
 # --- stage 8: answers ------------------------------------------------------------------------
 stage 8 answers
 answers_md="$WORK/answers.md"
+answers_plain="$WORK/answers.txt"
 : >"$answers_md"
+: >"$answers_plain"
 for p in 1 2; do
   case "$part" in
     1) [ "$p" = 2 ] && continue ;;
@@ -458,8 +460,25 @@ for p in 1 2; do
     real='not computed (no AOC_SESSION)'
   fi
   printf -- '- part %s: `%s`  (sample: `%s`)\n' "$p" "$real" "$sample" >>"$answers_md"
+  printf 'part %s: %s   (sample: %s)\n' "$p" "$real" "$sample" >>"$answers_plain"
 done
 cat "$answers_md" >>"$LOG"
+
+# Where the answers go: ciphertext in the repository when a recipient is configured, otherwise the
+# pull request body. A public repository should always take the first path.
+ANSWER_SINK=body
+answer_file=''
+if [ -n "${AOC_ANSWER_RECIPIENT:-}" ]; then
+  if answer_file=$("$HELPERS/record-answers.sh" "$day" "$part" \
+      <"$answers_plain" 2>>"$LOG"); then
+    ANSWER_SINK=file
+    log "answers encrypted to $answer_file"
+  else
+    log 'answer encryption failed; answers will appear in the pull request'
+  fi
+else
+  log 'AOC_ANSWER_RECIPIENT not set; answers will appear in the pull request'
+fi
 
 # --- stage 9: commit -------------------------------------------------------------------------
 stage 9 commit
@@ -510,8 +529,18 @@ pr_body="$WORK/pr-body.md"
 {
   printf '## Day %s part %s — agent proposal\n\n' "$day2" "$part"
   printf 'Answers\n\n'
-  cat "$answers_md"
-  printf '\nWhat changed\n\n```text\n'
+  if [ "$ANSWER_SINK" = file ]; then
+    printf 'Age-encrypted in repository contents (%s). The values are deliberately not in this\n'
+    printf 'pull request, so that publishing the repository does not spoil the puzzle.\n\n'
+    printf '    age -d -i ~/.age/aoc.key %s\n\n' "$answer_file"
+    printf 'Sample parity (safe to publish):\n\n'
+    grep -o '(sample: `[^`]*`)' "$answers_plain" 2>/dev/null || true
+    printf '\n'
+  else
+    cat "$answers_md"
+    printf '\n'
+  fi
+  printf 'What changed\n\n```text\n'
   printf '%s\n' "$changed"
   printf '```\n\nVerification\n\n'
   printf -- '- `cabal build all` — pass\n- `cabal test all` — pass\n'

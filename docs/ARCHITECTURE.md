@@ -131,6 +131,9 @@ Be clear about what is and is not contained, because the agent runs `bash`:
 9. Tracing is best-effort: a missing trace never fails a run.
 10. Triage is advisory: `scripts/jev-triage.mjs` may report a probability, and nothing in the harness
     reads it to decide anything. It is opt-in (`AOC_TRIAGE=1`) and silent when unconfigured.
+11. Answers are ciphertext when a recipient is configured. `answers/dayNN-partP.age` is committed;
+    the values reach a human only through `age -d -i ~/.age/aoc.key`. The pull request body carries
+    the path, never the number.
 
 ## When a stage fails
 

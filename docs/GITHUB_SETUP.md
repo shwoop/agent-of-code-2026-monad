@@ -25,6 +25,22 @@ gh secret set TYPESAFE_API_KEY     # optional; absent means triage is skipped
 `AOC_SESSION` is optional too: without it every run is sample-only, which is a normal way to work
 and still produces a reviewable pull request.
 
+## 1a. Answer encryption (what makes a public repository possible)
+
+Generate a key on your machine. It never enters the repository, and `answers/README.md` explains the
+file format:
+
+```bash
+age-keygen -o ~/.age/aoc.key          # private half; back this up, it is the only way to read
+age-keygen -y ~/.age/aoc.key          # prints the age1... recipient
+gh variable set AOC_ANSWER_RECIPIENT --body age1...
+```
+
+A **variable**, not a secret: a public key is public, and a variable is auditable. With it set, stage 8
+commits `answers/dayNN-partP.age` and the pull request body carries only the path and the decrypt
+command. Without it, the values appear in the pull request body as before — correct for a private
+repository, not for a public one.
+
 ## 2. The bot token (not optional)
 
 Pull requests opened with the workflow's own `GITHUB_TOKEN` **do not trigger workflows**. Without a

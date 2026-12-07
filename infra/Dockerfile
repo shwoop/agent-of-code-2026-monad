@@ -10,6 +10,7 @@ FROM node:24-bookworm-slim
 # Toolchain for the repository under test, plus the CLIs the runner calls.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
+      age \
       bash \
       build-essential \
       ca-certificates \

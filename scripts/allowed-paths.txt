@@ -11,3 +11,4 @@ test/days/day{day}/case*.txt
 # Dependency changes are allowed but must be called out in the PR body: they affect the whole build.
 aoc2026.cabal
 docs/runs/**
+answers/**
