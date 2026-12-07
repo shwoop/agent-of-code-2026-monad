@@ -32,6 +32,14 @@ This is not a failure. The run continues in sample-only mode and the pull reques
 requeue. Never fetch the input twice for the same day: `fetch-input.sh` caches on purpose, because
 AoC asks for polite traffic.
 
+## A run retried on the fallback model
+
+You will see: `model …:floor returned an error (…400…); retrying once on deepseek/…-1017`.
+
+That is `:floor` routing to an upstream that rejected the request. The retry is deliberate, costs a
+fraction of a cent, and only fires for provider errors. If it happens often, either drop `:floor` from
+`PI_MODEL` or pin a provider: the saving is real, but so is the flakiness of the cheapest endpoint.
+
 ## The agent edited a file it must not touch
 
 You will see: `FAILED: the agent touched files outside the allowed surface`, or in `ci.yml`,

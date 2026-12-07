@@ -47,6 +47,29 @@ safe:
 | Session across runs | Survives, so a revise run can resume | Fresh; a revise run is a new conversation with the diff and the feedback |
 | Worktree afterwards | Restored to the branch you started on | Irrelevant, the runner is thrown away |
 
+## Model selection
+
+The default is `deepseek/deepseek-v4.1-flash-1017:floor`. `:floor` is OpenRouter provider routing: use the
+cheapest endpoint that serves the model. Same prompt, measured on this account:
+
+| Model id | Cost |
+|---|---|
+| `deepseek/deepseek-v4.1-flash-1017` | $0.000274 |
+| `deepseek/deepseek-v4.1-flash-1017:floor` | **$0.000093** |
+
+Two costs come with it, both understood:
+
+- **No metadata.** pi prints `Model "…:floor" not found for provider "openrouter". Using custom model
+  id`, so it does not know the context window or thinking capabilities. Token counts and cost still come
+  from the provider (`totalFromProvider: true`), so reporting is unaffected; `--thinking high` may have
+  less effect than on a known model.
+- **The cheapest upstream is occasionally wrong.** The undated `deepseek/deepseek-v4.1-flash` answers 400
+  from CoreWeave. Stage 6 therefore makes exactly one retry on `PI_MODEL_FALLBACK` (default: the plain
+  dated id), and only for provider errors — a timeout or a bad flag would fail identically twice. This
+  was verified end to end: the 400 path logged the retry and then solved in 11 turns for $0.0036.
+
+Override with `PI_MODEL`. An issue labelled `aoc:hard` switches to `PI_MODEL_HARD`.
+
 ## Sessions
 
 Three different flags, and they are not interchangeable:
@@ -67,9 +90,22 @@ everywhere else (which must work even when nothing exists yet).
 | `bash` | `cabal build`, `cabal test`, `git status`, `ls` |
 | `grep`, `find`, `ls` | Navigating a repository it has not seen before |
 
-Deliberately absent: web access (no need, and it is the obvious exfiltration path), `codemode` (an
-unnecessary escape hatch here), and every MCP tool. The agent still has network through `bash`; the
-allowlist shrinks the model's declared surface rather than pretending to sandbox it.
+Deliberately absent: web access (no need, and it is the obvious exfiltration path) and every MCP tool.
+The agent still has network through `bash`; the allowlist shrinks the model's declared surface rather
+than pretending to sandbox it.
+
+`codemode` deserves its own paragraph, because it is genuinely useful and this is a judgement call. It
+runs JavaScript that calls the other tools, so a model can batch parallel calls and filter large output
+before it reaches the context window — a real saving on big repositories. It is off here because:
+
+- a one-module Haskell task has almost nothing to parallelise; the loop is edit → `cabal test` → edit;
+- it lets the model reach tools without naming them, which weakens the allowlist as a *reviewable
+  contract* between the harness and the model — the thing you read to know what a run can do;
+- every extra mechanism is another way for a CI run to fail in a mode you have to debug from an
+  artifact.
+
+If a day ever needs bulk grepping across many files, `--tools +codemode` is a one-line experiment, and
+`doc`-level output filtering is where it would pay off first.
 
 ## Reading the event stream
 
@@ -120,6 +156,25 @@ label defaults to `aoc-agent`, and `AOC_TRACE=0` disables it. After the run,
 `scripts/langfuse-link.sh` resolves the newest trace in that environment since the run started and
 returns a UI URL for the PR body. It is best-effort by design: no keys, no match, or an API error all
 mean "no link", exit 0.
+
+## The fast local loop
+
+A local run *is* the CI run: same script, same stages, same gates. It differs only in using your
+`~/.pi/agent` credentials and in restoring your branch afterwards.
+
+```bash
+# 1. intake only: parse, claim, scaffold, fetch. No model, no writes (--dry-run).
+scripts/agent-run.sh 3 local --dry-run --stage-max 4
+
+# 2. replay the exact prompt for a fraction of a cent.
+pi --print --approve @/tmp/aoc/3/brief.md "Summarise the task in 3 lines"
+
+# 3. the whole thing: branch, agent, gates, commit, push, PR.
+scripts/agent-run.sh 3 local
+```
+
+Step 3 on a toy day costs about $0.001; the earlier real run on the fake day took 5 turns and $0.0014.
+That is cheap enough to iterate against instead of pushing and waiting for a runner.
 
 ## Debugging one run
 

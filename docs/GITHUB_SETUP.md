@@ -108,3 +108,24 @@ The artifact `agent-run-<N>` on the failed run holds `run.log`, `pi-events.jsonl
 ```bash
 git push origin --delete aoc/day07-issue1
 ```
+
+## 7. Optional: the pinned image, and what it costs in Actions minutes
+
+`agent.yml` currently uses `haskell-actions/setup`, which is roughly a minute of toolchain work per run
+(plus the `~/.cabal/store` restore). To pin the whole environment instead:
+
+1. Dispatch the image once: `gh workflow run image.yml -f tag=1`. The first build is ~20 minutes.
+2. Add one line to the `solve` job in `agent.yml`:
+
+   ```yaml
+       container: ghcr.io/shwoop/aoc-agent:1
+   ```
+
+3. Delete the `haskell-actions/setup` and `Install pi` steps — the image has both, plus `git-ai`, `gh`
+   and a warmed cabal index.
+
+On Actions minutes: **nothing in the current workflows builds an image**, so no per-run time goes to
+Docker today. `image.yml` is manual-dispatch only, and it caches layers with
+`cache-from/cache-to: type=gha`, so bumping the pi version rebuilds in seconds instead of re-running the
+20-minute ghcup/GHC install. Pushing to GHCR costs no Actions minutes; pulling a pinned tag costs a few
+seconds on the runner, which is less than the toolchain setup it replaces.
