@@ -630,18 +630,39 @@ choice) or by that workflow.
 
 ## 10. Jev / TypeSafe
 
-Advisory only — never a merge gate, never an authorization signal. Two uses, both cheap:
+Advisory only — never a merge gate, never an authorization signal. A green test run and a low Jev score
+disagreeing is the interesting case, not a tie to break.
 
-1. **Post-run triage** (`scripts/jev-triage.mjs`): one request over the diff + brief with two questions —
-   *does this diff address the requested day/part?* (`noul`), and *did it stay inside the allowed file
-   set?* (`noul`). Output goes into the PR comment and as a Langfuse score. If Jev says "no" while `cabal
-   test` is green, that is exactly the kind of disagreement you want to see before reviewing.
-2. **Failure bucketing** on `aoc:failed`: classify the agent's own `.agent-notes.md` as
-   `{wrong-approach, parse-error, too-slow, gave-up}` so a dashboard over the 25 issues means something.
+**API (confirmed against `docs.typesafe.ai` and `GET /v1/models`):**
 
-Keep the state sent to api.typesafe.ai small — diff, brief, notes. No secrets, no full transcript.
+```
+POST https://api.typesafe.ai/v1/systemone
+Authorization: Bearer $TYPESAFE_API_KEY
+{ "model": "jev-latest", "state": {...}, "questions": { "<id>": { "type": "noul", ... } } }
+-> { "model": ..., "answers": { "<id>": { "type": "noul", "noul": 0.98 } }, "usage": {...} }
+```
 
----
+`scripts/jev-triage.mjs` sends the brief and the diff as the state and two `noul` questions, each with
+`criteria.true`/`criteria.false` so the model gets a definition of both ends rather than one sentence:
+*does this diff address the requested day and part*, and *does it stay inside the day's own files*.
+
+**Observed behaviour (two live probe diffs, ~1k state tokens each):**
+
+| Diff | addresses_task | respects_scope |
+|---|---|---|
+| Nonsense edit to a seeded module | 0.02 | 0.38 |
+| The real Day 7 solution, against its *fake* issue statement | 0.25 | 0.95 |
+
+The second row is the point of the exercise: the fake issue's statement describes a puzzle that the
+passing, sample-driven tests do not encode, and Jev noticed. `cabal test` was green; the statement was
+not implemented. That is exactly the review signal this is for.
+
+**Second use, not yet wired:** failure bucketing on `aoc:failed` — classify `.agent-notes.md` as
+`{wrong-approach, parse-error, too-slow, gave-up}` so a dashboard over 25 issues means something.
+
+Keep the state small: brief and diff, no transcript, no secrets. Silent on every failure path — no key,
+network error, or non-2xx prints nothing and exits 0, because a reviewable pull request must not fail
+because triage did.
 
 ## 11. Build order (each milestone ends in a verification you can see)
 
@@ -711,8 +732,8 @@ Still open, each blocking one verification:
    branch protection is meaningful. `docs/GITHUB_SETUP.md` §2 has the scopes.
 3. **`AOC_SESSION`**, for real inputs and therefore real answers. Until then every run is sample-only,
    which is a legitimate mode but not a solve.
-4. **The TypeSafe request shape.** `scripts/jev-triage.mjs` guesses at it and is marked experimental;
-   set `TYPESAFE_URL` once you have confirmed the real endpoint.
+4. ~~The TypeSafe request shape~~ — confirmed against the published OpenAPI spec and verified with two
+   live requests; `scripts/jev-triage.mjs` now speaks `POST /v1/systemone` correctly.
 5. **`PI_MODEL_HARD`** — the `aoc:hard` escalation target is still a placeholder id. Pick one when a
    real puzzle defeats the default twice.
 6. **A first container build** (`image.yml` dispatch), if you want the pinned image rather than

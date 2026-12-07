@@ -481,8 +481,9 @@ Legend: `[x]` done and verified · `[~]` built, verification blocked on somethin
       (wrapped to 80 columns, marked so a regeneration is reviewed)
 
 ### M6 Jev (advisory)
-- [~] M6.1 `scripts/jev-triage.mjs` — **needs you**: the request shape is a guess; confirm it
-      against your TypeSafe docs or set `TYPESAFE_URL`
+- [x] M6.1 `scripts/jev-triage.mjs` — `POST /v1/systemone`, `Bearer` key, `noul` questions with
+      criteria. Verified with two live requests: a nonsense diff scored 0.02 and 0.38, the real Day 7
+      solution scored 0.25 on task (its issue statement is the fake one) and 0.95 on scope
 - [x] M6.2 wired into the runner, opt-in (`AOC_TRIAGE=1`), silent on failure, never a gate
 
 ### M7 Hardening
@@ -510,7 +511,7 @@ Five things need a human, all of them credentials or a spend decision:
    by design (`the model returned an error`).
 2. The fine-grained PAT, without which bot pull requests never get a `build` check.
 3. `AOC_SESSION`, without which runs are sample-only and produce no real answers.
-4. Confirmation of the TypeSafe request shape (`TYPESAFE_URL`).
+4. ~~Confirmation of the TypeSafe request shape~~ — done from the published OpenAPI spec.
 5. A first container build, if you want the pinned image rather than `haskell-actions/setup`.
 
 Pull request #2 is the harness smoke test on an intentionally fake day. Review or close it; the real

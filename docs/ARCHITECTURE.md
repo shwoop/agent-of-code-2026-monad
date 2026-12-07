@@ -126,6 +126,8 @@ Be clear about what is and is not contained, because the agent runs `bash`:
 7. A failed run keeps `aoc:claimed`; requeueing is a human act.
 8. Cost is reported per run, in the log and in the PR body.
 9. Tracing is best-effort: a missing trace never fails a run.
+10. Triage is advisory: `scripts/jev-triage.mjs` may report a probability, and nothing in the harness
+    reads it to decide anything. It is opt-in (`AOC_TRIAGE=1`) and silent when unconfigured.
 
 ## When a stage fails
 
