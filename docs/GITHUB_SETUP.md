@@ -1,0 +1,110 @@
+# GitHub setup
+
+What has to be true in the repository for the workflows to work. Commands assume `gh` is
+authenticated and run from the repo root.
+
+## Already done
+
+- Private repository `shwoop/agent-of-code-2026-monad` (Advent of Code asks that puzzle text and
+  personal inputs are not published, and both pass through issues and fixtures).
+- Nine `aoc:*` labels, created by `scripts/setup-labels.sh`.
+- `main` is the only long-lived branch; the workflows reference `origin/main`.
+
+## 1. Secrets
+
+```bash
+gh secret set OPENROUTER_API_KEY   # the only paid dependency
+gh secret set AOC_SESSION          # cookie value only, not the whole header line
+gh secret set AOC_BOT_TOKEN        # see step 2
+gh secret set LANGFUSE_PUBLIC_KEY
+gh secret set LANGFUSE_SECRET_KEY
+gh secret set LANGFUSE_BASE_URL    # https://cloud.langfuse.com, or your region
+gh secret set TYPESAFE_API_KEY     # optional; absent means triage is skipped
+```
+
+`AOC_SESSION` is optional too: without it every run is sample-only, which is a normal way to work
+and still produces a reviewable pull request.
+
+## 2. The bot token (not optional)
+
+Pull requests opened with the workflow's own `GITHUB_TOKEN` **do not trigger workflows**. Without a
+separate token, the agent's PR never runs `ci.yml`, so it never gets a build check and never becomes
+mergeable under branch protection.
+
+Fine-grained personal access token, scoped to this one repository:
+
+- Contents: read and write (push branches)
+- Issues: read and write (labels, comments)
+- Pull requests: read and write (open and edit PRs)
+- Metadata: read (mandatory)
+
+Store it as `AOC_BOT_TOKEN`. The workflows fall back to `github.token` when the secret is missing,
+so a fresh clone still runs — it just cannot get checks on its own PRs.
+
+## 3. Branch protection on `main`
+
+```bash
+REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+gh api -X PUT "repos/$REPO/branches/main/protection" --input - <<'JSON'
+{
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["build"]
+  },
+  "enforce_admins": false,
+  "required_pull_request_reviews": null,
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+JSON
+```
+
+`build` is the job name in `ci.yml`. The agent pushes branches, never `main`, so this costs nothing
+and prevents a bad merge.
+
+## 4. Optional: a spending gate
+
+If you want a human click before every model call:
+
+```bash
+gh api -X PUT "repos/$REPO/environments/aoc-agent" --input - <<'JSON'
+{ "deployment_branch_policy": null }
+JSON
+```
+
+then add required reviewers in the UI (Settings → Environments → aoc-agent) and add
+`environment: aoc-agent` to the `solve` job in `agent.yml`. Note that a required review makes the
+`aoc:ready` label asynchronous: the run waits for you.
+
+## 5. Verifying without spending money
+
+Both workflows accept a manual dispatch with a `stage_max` input, which stops the runner early.
+Useful after changing the toolchain:
+
+```bash
+# parse -> claim -> branch -> scaffold -> input, then stop: no model call
+gh workflow run agent.yml  -f issue=<N> -f stage_max=4
+# the same for a revise run, on an issue that already has an open PR
+gh workflow run revise.yml -f issue=<N> -f stage_max=4
+```
+
+Stages: 0 parse, 1 guard, 2 branch, 3 scaffold, 4 input, 5 agent, 6 verify, 7 answers, 8 commit,
+9 pr, 10 report.
+
+## 6. Re-running a failed issue
+
+A failed run leaves `aoc:claimed` in place on purpose: money must not be spent twice without a human
+looking at the log first.
+
+```bash
+scripts/requeue-issue.sh <N>     # clears claim/failed labels, leaves a comment
+gh issue edit <N> --add-label aoc:ready
+```
+
+The artifact `agent-run-<N>` on the failed run holds `run.log`, `pi-events.jsonl` and the brief.
+`scripts/requeue-issue.sh` does not delete the remote branch — delete it if you want a clean start:
+
+```bash
+git push origin --delete aoc/day07-issue1
+```

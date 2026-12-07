@@ -1,37 +1,124 @@
 name: agent
 
-# The only trigger is a human adding `aoc:ready`. `issues: labeled` fires
-# for every label, so the job filters on the label name first: an agent run
-# must never be a side effect of tidying labels.
+# Two ways in, both deliberate:
+#   * a human adds `aoc:ready` to a filed issue (the normal path)
+#   * a manual dispatch, which is how you re-run one issue without touching
+#     labels, and how this workflow is tested up to a given stage
 on:
   issues:
     types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Issue number to solve'
+        required: true
+      stage_max:
+        description: 'Stop after this stage (99 = run everything)'
+        required: false
+        default: '99'
 
 permissions:
   contents: write
   issues: write
   pull-requests: write
 
-# One run per issue, ever. Not cancelled, because a half-finished run that
-# lost its lock is worse than one that runs to completion.
+# One run per issue, ever. Not cancelled: a half-finished run that lost its
+# lock is worse than one that runs to completion.
 concurrency:
-  group: aoc-issue-${{ github.event.issue.number }}
+  group: aoc-issue-${{ github.event.issue.number || inputs.issue }}
   cancel-in-progress: false
 
 jobs:
   solve:
-    if: github.event.label.name == 'aoc:ready'
+    # `issues: labeled` fires for every label, so filter here. A dispatch is
+    # already explicit.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'aoc:ready'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # The PAT, not GITHUB_TOKEN: pull requests opened with the default token
+      # do not trigger ci.yml, so the bot's PR would never get a build check.
+      # persist-credentials is off so the token is not sitting in .git/config
+      # while an agent runs bash.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
+        with:
+          token: ${{ secrets.AOC_BOT_TOKEN || github.token }}
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Check the intake contract
+      # haskell-actions/setup v2.8.6
+      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
+        id: setup
+        with:
+          ghc-version: '9.14.1'
+          cabal-version: '3.16.1.0'
+
+      # Node is only needed for the pi CLI itself.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Install pi
+        run: |
+          set -euo pipefail
+          npm install -g --ignore-scripts \
+            @earendil-works/pi-coding-agent@1.8.0
+          pi --version
+
+      - name: Compute cache key
+        id: cache
         env:
-          ISSUE: ${{ github.event.issue.number }}
+          GHC_VERSION: ${{ steps.setup.outputs.ghc-version }}
+        run: |
+          set -euo pipefail
+          src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
+          plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
+          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cabal/store
+            dist-newstyle
+          key: ${{ steps.cache.outputs.version }}
+          restore-keys: |
+            ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
+
+      - run: cabal update
+
+      # git-ai is installed here once M5.3 has settled the install path and the
+      # notes-push story; `git-ai ci github install` generates its own workflow.
+
+      - name: Solve
+        env:
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+          STAGE_MAX: ${{ inputs.stage_max || '99' }}
           GH_TOKEN: ${{ secrets.AOC_BOT_TOKEN || github.token }}
-          # M1 runs the intake stages only: parse the issue and move its
-          # labels. M3 removes this cap once the agent, toolchain and
-          # secrets land.
-          AOC_STAGE_MAX: '1'
-        run: bash ./scripts/agent-run.sh "$ISSUE" ci
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          AOC_SESSION: ${{ secrets.AOC_SESSION }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+          LANGFUSE_TRACING_ENVIRONMENT: ci
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          AOC_WORK_ROOT: ${{ runner.temp }}/aoc
+        run: |
+          set -euo pipefail
+          git remote set-url origin \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          bash ./scripts/agent-run.sh "$ISSUE" ci --stage-max "$STAGE_MAX"
+
+      # actions/upload-artifact v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: agent-run-${{ github.event.issue.number || inputs.issue }}
+          path: |
+            ${{ runner.temp }}/aoc/*/run.log
+            ${{ runner.temp }}/aoc/*/pi-events.jsonl
+            ${{ runner.temp }}/aoc/*/brief.md
+            ${{ runner.temp }}/aoc/*/pr-body.md
+          if-no-files-found: warn
+          retention-days: 30

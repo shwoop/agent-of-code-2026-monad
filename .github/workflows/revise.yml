@@ -1,0 +1,109 @@
+name: revise
+
+# Your review comment, then this label, turns into another agent turn on the
+# same branch and the same pi session, so the agent keeps its own reasoning.
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Issue number whose pull request should be revised'
+        required: true
+      stage_max:
+        description: 'Stop after this stage (99 = run everything)'
+        required: false
+        default: '99'
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: aoc-revise-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  revise:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'aoc:changes-requested'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
+        with:
+          token: ${{ secrets.AOC_BOT_TOKEN || github.token }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # haskell-actions/setup v2.8.6
+      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
+        id: setup
+        with:
+          ghc-version: '9.14.1'
+          cabal-version: '3.16.1.0'
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Install pi
+        run: |
+          set -euo pipefail
+          npm install -g --ignore-scripts \
+            @earendil-works/pi-coding-agent@1.8.0
+          pi --version
+
+      - name: Compute cache key
+        id: cache
+        env:
+          GHC_VERSION: ${{ steps.setup.outputs.ghc-version }}
+        run: |
+          set -euo pipefail
+          src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
+          plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
+          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cabal/store
+            dist-newstyle
+          key: ${{ steps.cache.outputs.version }}
+          restore-keys: |
+            ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
+
+      - run: cabal update
+
+      - name: Revise
+        env:
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+          STAGE_MAX: ${{ inputs.stage_max || '99' }}
+          GH_TOKEN: ${{ secrets.AOC_BOT_TOKEN || github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          AOC_SESSION: ${{ secrets.AOC_SESSION }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+          LANGFUSE_TRACING_ENVIRONMENT: ci
+          AOC_WORK_ROOT: ${{ runner.temp }}/aoc
+        run: |
+          set -euo pipefail
+          git remote set-url origin \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          bash ./scripts/agent-run.sh "$ISSUE" ci \
+            --revise --stage-max "$STAGE_MAX"
+
+      # actions/upload-artifact v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: agent-revise-${{ github.event.issue.number || inputs.issue }}
+          path: |
+            ${{ runner.temp }}/aoc/*/run.log
+            ${{ runner.temp }}/aoc/*/pi-events.jsonl
+            ${{ runner.temp }}/aoc/*/feedback.md
+          if-no-files-found: warn
+          retention-days: 30

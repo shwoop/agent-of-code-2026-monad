@@ -27,11 +27,13 @@ issue=''
 mode='local'
 dry_run=0
 from_file=''
+REVISE=0
 stage_max="${AOC_STAGE_MAX:-99}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry_run=1; shift ;;
+    --revise) REVISE=1; shift ;;
     --from-file) from_file="${2:?}"; shift 2 ;;
     --stage-max) stage_max="${2:?}"; shift 2 ;;
     ci|local) mode="$1"; shift ;;
@@ -161,32 +163,51 @@ log "day=$day part=$part branch=$branch"
 
 # --- stage 1: guard --------------------------------------------------------------------------
 stage 1 guard
-if has_label aoc:claimed || has_label aoc:pr-open || has_label aoc:done; then
-  log 'issue is already claimed, has an open PR, or is done — nothing to do'
-  exit 0
+if [ "$REVISE" = 1 ]; then
+  # A revise run is already owned; it only refuses when there is nothing to revise, which stage 2
+  # checks once it can see the pull request.
+  label_remove aoc:changes-requested || true
+  label_add aoc:in-progress
+  log 'revise run: keeping the existing claim'
+else
+  if has_label aoc:claimed || has_label aoc:pr-open || has_label aoc:done; then
+    log 'issue is already claimed, has an open PR, or is done — nothing to do'
+    exit 0
+  fi
+  label_remove aoc:ready || true
+  label_add aoc:claimed
+  label_add aoc:in-progress
+  if [ -z "$from_file" ] && [ -n "${AOC_ASSIGNEE:-}" ]; then
+    # Only when the token can resolve a login: the default GITHUB_TOKEN belongs to an app, and
+    # `@me` does not resolve for an app. The label, not the assignee, is the lock either way.
+    ghw issue edit "$issue" --add-assignee "$AOC_ASSIGNEE"
+  fi
+  comment "Claimed by run \`$RUN_ID\` ($mode)."
 fi
-label_remove aoc:ready || true
-label_add aoc:claimed
-label_add aoc:in-progress
-if [ -z "$from_file" ] && [ -n "${AOC_ASSIGNEE:-}" ]; then
-  # Only when the token can resolve a login: the default GITHUB_TOKEN belongs to an app, and
-  # `@me` does not resolve for an app. The label, not the assignee, is the lock either way.
-  ghw issue edit "$issue" --add-assignee "$AOC_ASSIGNEE"
-fi
-comment "Claimed by run \`$RUN_ID\` ($mode)."
 
 # --- stage 2: branch -------------------------------------------------------------------------
 stage 2 branch
-if git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null; then
-  log "reusing branch $branch"
-  git switch --quiet "$branch"
+pr_number=''
+if [ "$REVISE" = 1 ]; then
+  pr_json=$(gh pr list --head "$branch" --state open --json number,url --jq '.[0] // empty')
+  [ -n "$pr_json" ] || fail "no open pull request on $branch to revise"
+  pr_number=$(printf '%s' "$pr_json" | jq -r .number)
+  export AOC_PR="$pr_number"
+  git fetch --quiet origin "$branch"
+  git switch --quiet --force-create "$branch" "origin/$branch"
+  log "revising pull request #$pr_number on $branch"
 else
-  if [ -n "$(git status --porcelain)" ] && [ "$mode" = local ]; then
-    fail 'working tree is dirty; commit or stash before running the agent'
+  if git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null; then
+    log "reusing branch $branch"
+    git switch --quiet "$branch"
+  else
+    if [ -n "$(git status --porcelain)" ] && [ "$mode" = local ]; then
+      fail 'working tree is dirty; commit or stash before running the agent'
+    fi
+    git fetch --quiet origin main
+    git switch --quiet --create "$branch" origin/main
+    log "created $branch from origin/main"
   fi
-  git fetch --quiet origin main
-  git switch --quiet --create "$branch" origin/main
-  log "created $branch from origin/main"
 fi
 
 # --- stage 3: scaffold -----------------------------------------------------------------------
@@ -208,6 +229,24 @@ else
   log 'no real input available: sample-only mode'
 fi
 
+# --- stage 4.5: reviewer feedback (revise runs only) -----------------------------------------
+if [ "$REVISE" = 1 ]; then
+  stage 45 feedback
+  since=$(git log -1 --format=%cI)
+  scripts/collect-feedback.sh "$issue" "$pr_number" --since "$since" >"$WORK/feedback.md" 2>>"$LOG" ||
+    log 'could not collect feedback; continuing with the existing brief'
+  if [ -s "$WORK/feedback.md" ]; then
+    {
+      printf '\n## Reviewer feedback (newer than the last commit)\n\n'
+      printf 'Address this on the existing branch. Do not rewrite unrelated code.\n\n'
+      cat "$WORK/feedback.md"
+    } >>"$WORK/brief.md"
+    log "feedback collected: $(wc -l <"$WORK/feedback.md" | tr -d ' ') line(s)"
+  else
+    log 'no reviewer feedback newer than the last commit'
+  fi
+fi
+
 # --- stage 5: agent --------------------------------------------------------------------------
 stage 5 agent
 if has_label aoc:hard; then
@@ -217,10 +256,19 @@ fi
 log "model=$PI_MODEL thinking=$PI_THINKING provider=$PI_PROVIDER"
 
 run_pi() {
+  # `--continue` needs a previous session for this id. In CI the agent directory is fresh on every
+  # runner, so a revise run there is a new conversation that reads the diff and the feedback
+  # instead. Locally both the session and the working tree survive, so it genuinely continues.
+  local continue_args=''
+  if [ "$REVISE" = 1 ] && [ "$mode" = local ]; then
+    continue_args='--continue'
+  fi
+  # shellcheck disable=SC2086  # continue_args is one optional flag or nothing
   with_timeout pi --print --mode json \
     --provider "$PI_PROVIDER" --model "$PI_MODEL" --thinking "$PI_THINKING" \
     --tools "$PI_TOOLS" --approve \
     --session-id "aoc-$issue" \
+    $continue_args \
     -e "$LANGFUSE_PLUGIN" \
     "$@" \
     "@$WORK/brief.md" "$PI_INSTRUCTIONS"
@@ -317,6 +365,9 @@ if git diff --cached --quiet; then
   fail 'nothing staged after verification'
 fi
 commit_subject="Day $day2 part $part: solve from issue #$issue"
+if [ "$REVISE" = 1 ]; then
+  commit_subject="Day $day2 part $part: address review on #$issue"
+fi
 git commit --quiet --message "$commit_subject" --message "Closes #$issue" --message \
   "turns: $turns, cost: \$$cost, model: $PI_MODEL" || fail 'git commit failed'
 log "committed $(git rev-parse --short HEAD)"
