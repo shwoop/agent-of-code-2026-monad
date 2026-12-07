@@ -1,0 +1,24 @@
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_86bb174b941e83 290-292,295
+  s_a256fae74b89b1::t_b04e71e4d4fcd3 274-289,293-294,296-304,364-376,458-463
+docs/PLAN.md
+  s_a256fae74b89b1::t_10ab0949bd2679 545-588
+scripts/langfuse-link.sh
+  s_a256fae74b89b1::t_b9caf9e94a4d42 1-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ca26a9640b83dac1934fdaafbbcc95254d9731be",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
