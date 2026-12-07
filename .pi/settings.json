@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "openrouter",
+  "defaultModel": "deepseek/deepseek-v4.1-flash-1017",
+  "defaultThinkingLevel": "high",
+  "defaultTools": ["read", "bash", "edit", "write", "grep", "find", "ls"],
+  "defaultProjectTrust": "ask",
+  "hideThinkingBlock": true
+}

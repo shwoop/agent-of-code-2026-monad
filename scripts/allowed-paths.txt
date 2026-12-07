@@ -1,0 +1,13 @@
+# Files a day pull request may touch. {day} is replaced with the two-digit day number.
+#
+# One definition, two enforcers: scripts/check-surface.sh in the runner before committing, and the
+# same script from ci.yml on the pull request. If a change needs a file outside this list, the right
+# move is to stop and say so in the pull request body, not to widen the list mid-run.
+src/Aoc/Days/Day{day}.hs
+src/Aoc/Days.hs
+test/days/day{day}/sample.txt
+test/days/day{day}/expected.txt
+test/days/day{day}/case*.txt
+# Dependency changes are allowed but must be called out in the PR body: they affect the whole build.
+aoc2026.cabal
+docs/runs/**

@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # THE entrypoint: one issue in, one pull request out.
 #
-# Stages (each one is a section below):
-#   0 parse        issue body -> $WORK/{aoc.json,brief.md,sample.txt,expected.txt}
-#   1 guard        claim the issue; refuse if it is already claimed or has a PR
-#   2 branch       create or reuse the aoc/dayNN-partP-issueNN branch
-#   3 fixtures     copy sample.txt/expected.txt into test/days/dayNN/
-#   4 input        fetch the real input into inputs/ (skipped without AOC_SESSION)
-#   5 agent        run pi
-#   6 verify       build, test, diff-shape and non-empty-diff gates
-#   7 answers      run the sample and the real input
-#   8 commit       commit + push the branch
-#   9 pr           open the pull request and update labels
-#   10 report      cost, trace link, triage
+# Stages:
+#   0 parse     issue body -> $WORK/{aoc.json,brief.md,sample.txt,expected.txt}
+#   1 guard     claim the issue; refuse if it is already claimed, PR'd or done
+#   2 branch    create or reuse the aoc/... branch
+#   3 scaffold  create the day module and apply the fixtures
+#   4 input     fetch the real input into inputs/ (skipped without AOC_SESSION)
+#   5 agent     run pi, then check that it actually did something
+#   6 verify    build, test, sample parity, file-surface and non-empty-diff gates
+#   7 answers   run sample and real input for the PR body
+#   8 commit    commit the branch
+#   9 pr        push, open the pull request, move the labels
+#   10 report   cost, session id, optional triage
 #
 # usage: agent-run.sh ISSUE [ci|local] [--dry-run] [--from-file FILE] [--stage-max N]
+#
+# Portability: macOS ships bash 3.2, so no mapfile, no associative arrays, and empty arrays are
+# expanded with the ${a[@]+"${a[@]}"} idiom.
 set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -48,10 +51,25 @@ LOG="$WORK/run.log"
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG"; }
 
+# --- configuration ---------------------------------------------------------------------------
+PI_PROVIDER=${PI_PROVIDER:-openrouter}
+# The id that actually answers on this account; `deepseek-v4.1-flash` without the date suffix
+# 400s from one of its upstreams.
+PI_MODEL=${PI_MODEL:-deepseek/deepseek-v4.1-flash-1017}
+PI_MODEL_HARD=${PI_MODEL_HARD:-anthropic/claude-sonnet-5.5}
+PI_THINKING=${PI_THINKING:-high}
+PI_TIMEOUT=${PI_TIMEOUT:-25m}
+PI_TOOLS=${PI_TOOLS:-read,bash,edit,write,grep,find,ls}
+# Official Langfuse plugin, pinned. Traces a no-op when LANGFUSE_* keys are absent.
+LANGFUSE_PLUGIN=${LANGFUSE_PLUGIN:-npm:@langfuse/pi-observability-plugin@0.1.2}
+
+PI_INSTRUCTIONS='Solve the task described in the attached brief. Follow .pi/AGENTS.md exactly.
+Work only inside the files it allows. You may run cabal. Do not commit, push, or contact
+adventofcode.com; the harness does the git work. Finish only when `cabal test all` is green.'
+
 # --- gh helpers ------------------------------------------------------------------------------
-# Every mutation goes through these so --dry-run is trustworthy: nothing else may call gh for
-# writes, and reads are skipped entirely when a fixture is supplied. Failures are surfaced on
-# stderr, because a silent exit code is the hardest thing to debug from a CI log.
+# Every mutation goes through ghw so --dry-run is trustworthy and failures are visible: a silent
+# exit code is the hardest thing to debug from a CI log.
 ghw() {
   if [ "$dry_run" = 1 ]; then
     printf '  [dry-run] gh %s\n' "$*" | tee -a "$LOG"
@@ -67,14 +85,7 @@ ghw() {
 
 label_add() { log "label +$1"; ghw issue edit "$issue" --add-label "$1"; }
 label_remove() { log "label -$1"; ghw issue edit "$issue" --remove-label "$1"; }
-comment() {
-  log 'comment'
-  if [ "$dry_run" = 1 ]; then
-    ghw issue comment "$issue" --body "$1"
-  else
-    ghw issue comment "$issue" --body "$1"
-  fi
-}
+comment() { log 'comment'; ghw issue comment "$issue" --body "$1"; }
 
 has_label() {
   if [ -n "$from_file" ]; then
@@ -87,11 +98,12 @@ has_label() {
 fail() {
   local reason="$1"
   log "FAILED: $reason"
-  printf '%s\n\n%s\n' \
-    "The agent could not produce a pull request: $reason" \
-    '```' >"$WORK/fail.md"
-  tail -n 40 "$LOG" >>"$WORK/fail.md"
-  printf '```\n' >>"$WORK/fail.md"
+  {
+    printf 'The agent could not produce a pull request: %s\n\n' "$reason"
+    printf '```text\n'
+    tail -n 40 "$LOG"
+    printf '```\n'
+  } >"$WORK/fail.md"
   if [ "$dry_run" != 1 ]; then
     label_remove aoc:in-progress || true
     label_add aoc:failed || true
@@ -118,11 +130,20 @@ on_error() {
 }
 trap on_error ERR
 
+# `timeout` is coreutils, absent on macOS by default.
+with_timeout() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$PI_TIMEOUT" "$@"
+  else
+    "$@"
+  fi
+}
+
 # --- stage 0: parse --------------------------------------------------------------------------
 stage 0 parse
 parse_args=(--work "$WORK")
-[ -z "$from_file" ] || parse_args=("${parse_args[@]}" --from-file "$from_file")
-scripts/parse-issue.sh "$issue" "${parse_args[@]}" >>"$LOG" ||
+[ -z "$from_file" ] || parse_args=(--work "$WORK" --from-file "$from_file")
+scripts/parse-issue.sh "$issue" ${parse_args[@]+"${parse_args[@]}"} >>"$LOG" ||
   fail 'the issue body could not be parsed; see the log below'
 
 day=$(jq -r .day "$WORK/aoc.json")
@@ -134,8 +155,8 @@ if [ "$part" = both ]; then
 else
   branch="aoc/day$day2-part$part-issue$issue"
 fi
-export AOC_DAY="$day" AOC_PART="$part" AOC_ISSUE="$issue" AOC_BRANCH="$branch"
-export AOC_FIXTURE="$fixture"
+export AOC_DAY="$day" AOC_PART="$part" AOC_ISSUE="$issue"
+export AOC_BRANCH="$branch" AOC_FIXTURE="$fixture"
 log "day=$day part=$part branch=$branch"
 
 # --- stage 1: guard --------------------------------------------------------------------------
@@ -154,4 +175,203 @@ if [ -z "$from_file" ] && [ -n "${AOC_ASSIGNEE:-}" ]; then
 fi
 comment "Claimed by run \`$RUN_ID\` ($mode)."
 
-log 'stages 0-1 complete'
+# --- stage 2: branch -------------------------------------------------------------------------
+stage 2 branch
+if git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null; then
+  log "reusing branch $branch"
+  git switch --quiet "$branch"
+else
+  if [ -n "$(git status --porcelain)" ] && [ "$mode" = local ]; then
+    fail 'working tree is dirty; commit or stash before running the agent'
+  fi
+  git fetch --quiet origin main
+  git switch --quiet --create "$branch" origin/main
+  log "created $branch from origin/main"
+fi
+
+# --- stage 3: scaffold -----------------------------------------------------------------------
+stage 3 scaffold
+scripts/new-day.sh "$day" >>"$LOG"
+mkdir -p "$fixture"
+cp "$WORK/sample.txt" "$fixture/sample.txt"
+cp "$WORK/expected.txt" "$fixture/expected.txt"
+log "fixtures written to $fixture"
+
+# --- stage 4: input --------------------------------------------------------------------------
+stage 4 input
+scripts/fetch-input.sh "$day" >>"$LOG" || log 'input fetch failed; continuing in sample-only mode'
+input_file="inputs/day$day2.txt"
+if [ -s "$input_file" ]; then
+  export AOC_HAVE_INPUT=1
+else
+  export AOC_HAVE_INPUT=0
+  log 'no real input available: sample-only mode'
+fi
+
+# --- stage 5: agent --------------------------------------------------------------------------
+stage 5 agent
+if has_label aoc:hard; then
+  PI_MODEL="$PI_MODEL_HARD"
+  log "escalated model: $PI_MODEL (aoc:hard)"
+fi
+log "model=$PI_MODEL thinking=$PI_THINKING provider=$PI_PROVIDER"
+
+run_pi() {
+  with_timeout pi --print --mode json \
+    --provider "$PI_PROVIDER" --model "$PI_MODEL" --thinking "$PI_THINKING" \
+    --tools "$PI_TOOLS" --approve \
+    --session-id "aoc-$issue" \
+    -e "$LANGFUSE_PLUGIN" \
+    "$@" \
+    "@$WORK/brief.md" "$PI_INSTRUCTIONS"
+}
+
+# A fresh agent directory in CI keeps the run hermetic; locally we reuse ~/.pi/agent for its
+# stored provider credentials.
+if [ "$mode" = ci ]; then
+  mkdir -p "$WORK/pi-agent"
+  run_pi --agent-dir "$WORK/pi-agent" >"$WORK/pi-events.jsonl" 2>"$WORK/pi-stderr.log" || {
+    code=$?
+    tail -n 20 "$WORK/pi-stderr.log" >>"$LOG" 2>/dev/null || true
+    if [ "$code" = 124 ]; then
+      fail "pi timed out after $PI_TIMEOUT"
+    fi
+    fail "pi exited $code"
+  }
+else
+  run_pi >"$WORK/pi-events.jsonl" 2>"$WORK/pi-stderr.log" || {
+    code=$?
+    tail -n 20 "$WORK/pi-stderr.log" >>"$LOG" 2>/dev/null || true
+    if [ "$code" = 124 ]; then
+      fail "pi timed out after $PI_TIMEOUT"
+    fi
+    fail "pi exited $code"
+  }
+fi
+
+# pi exits 0 even when the provider rejects every request, so the event stream is the truth.
+agent_errors=$(jq -rs '
+  [ .[] | select(.type == "message_end" and .message.role == "assistant")
+         | select(.message.stopReason == "error")
+         | (.message.errorMessage // "unknown provider error") ]
+  | unique | join("; ")' "$WORK/pi-events.jsonl" 2>/dev/null || printf '')
+if [ -n "$agent_errors" ]; then
+  fail "the model returned an error: $agent_errors"
+fi
+
+turns=$(jq -rs '[.[] | select(.type == "turn_start")] | length' "$WORK/pi-events.jsonl" 2>/dev/null || printf '?')
+cost=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "assistant")
+                       | (.message.usage.cost.total // 0)] | add // 0' "$WORK/pi-events.jsonl" 2>/dev/null || printf '0')
+log "agent done: turns=$turns cost=\$$cost"
+
+# --- stage 6: verify -------------------------------------------------------------------------
+stage 6 verify
+cabal build all --enable-tests >>"$LOG" 2>&1 || fail 'the project does not build'
+cabal test all >>"$LOG" 2>&1 || fail 'the test suite fails'
+
+while read -r p want; do
+  got=$(cabal -v0 run aoc2026 -- "$day" "$p" "$fixture/sample.txt" 2>>"$LOG" || true)
+  [ "$got" = "$want" ] || fail "part $p on the sample returned '$got', expected '$want'"
+  log "sample part $p: $got ok"
+done < <(sed 's/^\([12]\): /\1 /' "$fixture/expected.txt")
+
+changed=$(git status --porcelain | awk '{$1=""; sub(/^ /, ""); print}')
+if [ -z "$changed" ]; then
+  fail 'the agent did not change any file'
+fi
+printf '%s\n' "$changed" | scripts/check-surface.sh --day "$day" >>"$LOG" 2>&1 ||
+  fail 'the agent touched files outside the allowed surface; see the log'
+log 'verify ok'
+
+# --- stage 7: answers ------------------------------------------------------------------------
+stage 7 answers
+answers_md="$WORK/answers.md"
+: >"$answers_md"
+for p in 1 2; do
+  case "$part" in
+    1) [ "$p" = 2 ] && continue ;;
+    2) [ "$p" = 1 ] && continue ;;
+  esac
+  sample=$(cabal -v0 run aoc2026 -- "$day" "$p" "$fixture/sample.txt" 2>/dev/null || printf 'error')
+  if [ "$AOC_HAVE_INPUT" = 1 ]; then
+    real=$(cabal -v0 run aoc2026 -- "$day" "$p" "$input_file" 2>/dev/null || printf 'error')
+  else
+    real='not computed (no AOC_SESSION)'
+  fi
+  printf -- '- part %s: `%s`  (sample: `%s`)\n' "$p" "$real" "$sample" >>"$answers_md"
+done
+cat "$answers_md" >>"$LOG"
+
+# --- stage 8: commit -------------------------------------------------------------------------
+stage 8 commit
+if [ "$mode" = ci ]; then
+  export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-aoc-agent}"
+  export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-aoc-agent@users.noreply.github.com}"
+  export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
+  export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+fi
+git add -A
+if git diff --cached --quiet; then
+  fail 'nothing staged after verification'
+fi
+commit_subject="Day $day2 part $part: solve from issue #$issue"
+git commit --quiet --message "$commit_subject" --message "Closes #$issue" --message \
+  "turns: $turns, cost: \$$cost, model: $PI_MODEL" || fail 'git commit failed'
+log "committed $(git rev-parse --short HEAD)"
+
+# --- stage 9: pr -----------------------------------------------------------------------------
+stage 9 pr
+if [ "$dry_run" = 1 ]; then
+  log "would push $branch and open a pull request"
+else
+  git push --quiet --set-upstream origin "$branch" || fail 'could not push the branch'
+  if command -v git-ai >/dev/null 2>&1; then
+    # AI-authorship notes live in refs/notes/*, which a plain push does not send.
+    git push --quiet origin 'refs/notes/*' 2>>"$LOG" || log 'note: authorship notes not pushed'
+  fi
+fi
+
+pr_body="$WORK/pr-body.md"
+{
+  printf '## Day %s part %s — agent proposal\n\n' "$day2" "$part"
+  printf 'Answers\n\n'
+  cat "$answers_md"
+  printf '\nWhat changed\n\n```text\n'
+  printf '%s\n' "$changed"
+  printf '```\n\nVerification\n\n'
+  printf -- '- `cabal build all` — pass\n- `cabal test all` — pass\n'
+  printf -- '- sample parity — pass for every requested part\n\nRun\n\n'
+  printf -- '- model: `%s`  ·  turns: %s  ·  cost: $%s\n' "$PI_MODEL" "$turns" "$cost"
+  printf -- '- pi session: `aoc-%s`  ·  langfuse: tagged by that session id\n' "$issue"
+  printf -- '- real input: %s\n\n' "$([ "$AOC_HAVE_INPUT" = 1 ] && printf 'used' || printf 'not available (no AOC_SESSION)')"
+  printf 'Reviewer checklist\n\n'
+  printf -- '- [ ] answers pasted into adventofcode.com by me\n'
+  printf -- '- [ ] the module haddock explains the approach\n'
+} >"$pr_body"
+
+pr_title="Day $day2 part $part (issue #$issue)"
+if [ "$dry_run" = 1 ]; then
+  log "would create PR: $pr_title"
+else
+  pr_url=$(gh pr list --head "$branch" --state open --json url --jq '.[0].url // ""')
+  if [ -n "$pr_url" ]; then
+    gh pr edit "$pr_url" --title "$pr_title" --body-file "$pr_body" >>"$LOG" 2>&1 ||
+      fail 'could not update the pull request'
+  else
+    pr_url=$(gh pr create --draft --base main --head "$branch" \
+      --title "$pr_title" --body-file "$pr_body" 2>>"$LOG") ||
+      fail 'could not open the pull request'
+    gh pr ready "$pr_url" >>"$LOG" 2>&1 || log 'could not mark the PR ready'
+  fi
+  log "pr: $pr_url"
+  label_remove aoc:in-progress || true
+  label_add aoc:pr-open
+  comment "Pull request: $pr_url"
+fi
+
+# --- stage 10: report ------------------------------------------------------------------------
+stage 10 report
+log "done: day $day part $part, turns=$turns, cost=\$$cost"
+if [ -n "$from_file" ]; then
+  log 'fixture run: no GitHub mutations were performed'
+fi
