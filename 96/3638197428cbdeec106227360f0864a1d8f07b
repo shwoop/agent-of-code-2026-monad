@@ -1,0 +1,30 @@
+docs/PI-RUNNER.md
+  s_a256fae74b89b1::t_9d0382235a845d 1-142
+docs/ARCHITECTURE.md
+  s_a256fae74b89b1::t_553f108b65088e 1-69,71-141
+  s_a256fae74b89b1::t_261a7b7f7df759 70
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_b6c9b0690fde40 468-483,486
+.github/workflows/agent.yml
+  s_a256fae74b89b1::t_b3cf37dc4cb5f2 119
+.github/workflows/revise.yml
+  s_a256fae74b89b1::t_b3cf37dc4cb5f2 92
+README.md
+  s_a256fae74b89b1::t_a73892a2273460 3-4,6-7,9-29,32-37,40-89,91-95,97,99-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "963638197428cbdeec106227360f0864a1d8f07b",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
