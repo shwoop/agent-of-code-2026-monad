@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
+
+      # haskell-actions/setup v2.8.6
+      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
+        id: setup
+        with:
+          ghc-version: '9.14.1'
+          cabal-version: '3.16.1.0'
+
+      # Hashing the dependency surface here keeps the cache key expression
+      # short enough to read; the store is versioned per GHC anyway.
+      - name: Compute cache key
+        id: cache
+        env:
+          GHC_VERSION: ${{ steps.setup.outputs.ghc-version }}
+        run: |
+          set -euo pipefail
+          src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
+          plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
+          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cabal/store
+            dist-newstyle
+          key: ${{ steps.cache.outputs.version }}
+          restore-keys: |
+            ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
+
+      - run: cabal update
+
+      - name: Build
+        run: cabal build all --enable-tests
+
+      - name: Test
+        run: cabal test all
+
+      - name: CLI smoke test
+        run: |
+          set -euo pipefail
+          out=$(cabal -v0 run aoc2026 -- 1 2 test/days/day01/sample.txt)
+          test "$out" = "15" || { echo "expected 15, got $out"; exit 1; }
