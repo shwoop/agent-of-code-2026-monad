@@ -1,0 +1,36 @@
+scripts/record-answers.sh
+  s_a256fae74b89b1::t_5baf75f0bde852 1-54
+.github/workflows/agent.yml
+  s_a256fae74b89b1::t_086496dddfcc90 76-84,170-171
+  s_a256fae74b89b1::t_a274c4b7369643 75
+scripts/allowed-paths.txt
+  s_a256fae74b89b1::t_086496dddfcc90 14
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_331a87da316629 448,450,463,467-482,532-543
+infra/Dockerfile
+  s_a256fae74b89b1::t_086496dddfcc90 13
+answers/README.md
+  s_a256fae74b89b1::t_39e595fe5f2ac8 1-36
+docs/ARCHITECTURE.md
+  s_a256fae74b89b1::t_a8daaf5a4b92ec 134-136
+docs/GITHUB_SETUP.md
+  s_a256fae74b89b1::t_09cbb00e56436e 28-43
+docs/runbook.md
+  s_a256fae74b89b1::t_f90854c7f9c9ce 77-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e95453d5c220110c52072ec77fa903655cd81e84",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
