@@ -1,0 +1,33 @@
+.github/workflows/ci.yml
+  s_a256fae74b89b1::t_c541c9d376e762 59-70
+infra/Dockerfile
+  s_a256fae74b89b1::t_99ff5859aec25b 1-46
+.github/workflows/image.yml
+  s_a256fae74b89b1::t_c3ce874e20d101 1-23,25-29,32-35
+  s_a256fae74b89b1::t_e262868c4bebd8 30-31
+  s_a256fae74b89b1::t_1f3132291840d6 24,36-37
+docs/runbook.md
+  s_a256fae74b89b1::t_4708edd8ef66ad 1-115
+scripts/jev-triage.mjs
+  s_a256fae74b89b1::t_86eed856b884cf 1-114
+scripts/agent-run.sh
+  s_a256fae74b89b1::t_023bc8a211c899 475-483,502-504
+docs/IMPLEMENTATION.md
+  s_a256fae74b89b1::t_7575b716857424 435-436,439-443,446-450,453-458,461-468,471-475,478-481,484-486,489-495,500-517
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cec31128710190727e25eeaa4380bb4a18628b07",
+  "prompts": {},
+  "sessions": {
+    "s_a256fae74b89b1": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a24682-486d-771d-b642-8772df0cfb74",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
