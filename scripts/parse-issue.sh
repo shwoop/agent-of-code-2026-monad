@@ -114,6 +114,10 @@ sample_input=$(section "$LBL_SAMPLE_INPUT" | strip_fence)
 answers_raw=$(section "$LBL_SAMPLE_ANSWERS" | trim)
 notes=$(section "$LBL_NOTES" | trim)
 page_url=$(section "$LBL_URL" | trim)
+# An optional field left blank renders as "_No response_"; treat it as absent.
+if no_response "$page_url"; then
+  page_url=''
+fi
 
 [ -n "$(printf '%s' "$day_raw" | tr -d '[:space:]')" ] ||
   die "missing '### $LBL_DAY' section — was this issue created from the day template?"
@@ -142,9 +146,27 @@ no_response "$answers_raw" && die 'sample answers are empty'
 # Canonicalise the answers, and insist that every requested part has one.
 expected_file="$work/expected.txt"
 : >"$expected_file"
+# Two accepted forms. `PART: ANSWER` always works. A bare value is accepted when the issue asks for
+# exactly one part, because pasting the answer without a prefix is what a human actually does.
 printf '%s\n' "$answers_raw" |
-  awk -F: '
+  awk -v want="$part" -F: '
     /^[[:space:]]*$/ { next }
+    NF == 1 {
+      answer = $1
+      sub(/^[[:space:]]+/, "", answer); sub(/[[:space:]]+$/, "", answer)
+      if (want != "1" && want != "2") {
+        printf "sample answers: %s is ambiguous for part both; use `1: ...` and `2: ...`\n", answer > "/dev/stderr"
+        bad = 1
+        next
+      }
+      if (answer == "") {
+        printf "sample answers: empty answer\n" > "/dev/stderr"
+        bad = 1
+        next
+      }
+      print want ": " answer
+      next
+    }
     {
       part = $1; answer = $2
       gsub(/[[:space:]]/, "", part)
