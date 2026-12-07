@@ -1,0 +1,19 @@
+dist-newstyle/
+dist/
+.ghc.environment.*
+*.hi
+*.o
+*.dyn_hi
+*.dyn_o
+
+# Real AoC inputs are personal and must never be published.
+inputs/
+
+# Local credentials.
+.env
+.ghci
+
+# Agent scratch state.
+.agent-notes.md
+.pi/agent-*/
+/tmp-aoc/

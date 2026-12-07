@@ -89,10 +89,10 @@ suite goes red (this is the signal the agent will rely on; it must actually work
 
 **verify:**
 ```bash
-cabal run -q aoc2026 -- 1 2 test/days/day01/sample.txt   # → 15
+cabal -v0 run aoc2026 -- 1 2 test/days/day01/sample.txt   # → 15
 echo "1
-2" | cabal run -q aoc2026 -- 1 2                        # → 3
-cabal run -q aoc2026 -- 99 1 </dev/null; echo "exit=$?"   # → exit=2
+2" | cabal -v0 run aoc2026 -- 1 2                        # → 3
+cabal -v0 run aoc2026 -- 99 1 </dev/null; echo "exit=$?"   # → exit=2
 ```
 
 ### M0.5 CI, no secrets

@@ -1,0 +1,58 @@
+cabal-version:      3.0
+name:               aoc2026
+version:            0.1.0.0
+synopsis:           Advent of Code 2026, solved in Haskell
+description:        One module per day, sample-driven tests, a tiny CLI.
+license:            MIT
+author:             shwoop
+maintainer:         shwoop
+build-type:         Simple
+
+common warnings
+  default-language: GHC2021
+  default-extensions: OverloadedStrings
+  ghc-options:
+    -Wall
+    -Wcompat
+    -Wincomplete-record-updates
+    -Wredundant-constraints
+    -Wmissing-export-lists
+    -O1
+
+library
+  import: warnings
+  hs-source-dirs: src
+  exposed-modules:
+    Aoc.Day
+    Aoc.Days
+    Aoc.Input
+    Aoc.Days.Day01
+  build-depends:
+    base >=4.18 && <5,
+    containers,
+    text
+
+executable aoc2026
+  import: warnings
+  hs-source-dirs: app
+  main-is: Main.hs
+  build-depends:
+    aoc2026,
+    base,
+    containers,
+    text
+
+test-suite spec
+  import: warnings
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Spec.hs
+  other-modules: RegistrySpec
+  build-depends:
+    aoc2026,
+    base,
+    containers,
+    directory,
+    filepath,
+    hspec,
+    text
