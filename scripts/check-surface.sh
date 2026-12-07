@@ -11,7 +11,7 @@
 # from the workflow context.
 set -euo pipefail
 
-REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+REPO_ROOT="${AOC_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 PATTERNS="$REPO_ROOT/scripts/allowed-paths.txt"
 
 day=''

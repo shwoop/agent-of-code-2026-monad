@@ -52,6 +52,14 @@ mkdir -p "$WORK"
 LOG="$WORK/run.log"
 : >"$LOG"
 
+# Helpers are run from a snapshot taken before any branch switch. A pull request branch created
+# before a harness change does not contain the newer helpers, and the runner must not care: it
+# operates on old branches by design (that is what a revise run is).
+HELPERS="$WORK/helpers"
+mkdir -p "$HELPERS"
+cp "$REPO_ROOT"/scripts/*.sh "$REPO_ROOT"/scripts/allowed-paths.txt "$HELPERS"/
+export AOC_REPO_ROOT="$REPO_ROOT"
+
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG"; }
 
 # --- configuration ---------------------------------------------------------------------------
@@ -146,7 +154,7 @@ with_timeout() {
 stage 0 parse
 parse_args=(--work "$WORK")
 [ -z "$from_file" ] || parse_args=(--work "$WORK" --from-file "$from_file")
-scripts/parse-issue.sh "$issue" ${parse_args[@]+"${parse_args[@]}"} >>"$LOG" ||
+"$HELPERS/parse-issue.sh" "$issue" ${parse_args[@]+"${parse_args[@]}"} >>"$LOG" ||
   fail 'the issue body could not be parsed; see the log below'
 
 day=$(jq -r .day "$WORK/aoc.json")
@@ -221,7 +229,7 @@ stage 3 scaffold
 if [ "$dry_run" = 1 ]; then
   log "  [dry-run] would scaffold day $day2 and write fixtures to $fixture"
 else
-  scripts/new-day.sh "$day" >>"$LOG"
+  "$HELPERS/new-day.sh" "$day" >>"$LOG"
   mkdir -p "$fixture"
   cp "$WORK/sample.txt" "$fixture/sample.txt"
   cp "$WORK/expected.txt" "$fixture/expected.txt"
@@ -235,7 +243,7 @@ if [ "$dry_run" = 1 ]; then
   log 'dry run complete: stages 0-4 checked, nothing written'
   exit 0
 fi
-scripts/fetch-input.sh "$day" >>"$LOG" || log 'input fetch failed; continuing in sample-only mode'
+"$HELPERS/fetch-input.sh" "$day" >>"$LOG" || log 'input fetch failed; continuing in sample-only mode'
 input_file="inputs/day$day2.txt"
 if [ -s "$input_file" ]; then
   export AOC_HAVE_INPUT=1
@@ -250,7 +258,7 @@ fi
 if [ "$REVISE" = 1 ]; then
   stage 5 feedback
   since=$(git log -1 --format=%cI)
-  scripts/collect-feedback.sh "$issue" "$pr_number" --since "$since" >"$WORK/feedback.md" 2>>"$LOG" ||
+  "$HELPERS/collect-feedback.sh" "$issue" "$pr_number" --since "$since" >"$WORK/feedback.md" 2>>"$LOG" ||
     log 'could not collect feedback; continuing with the existing brief'
   if [ -s "$WORK/feedback.md" ]; then
     {
@@ -307,16 +315,20 @@ run_pi() {
   # `--continue` needs a previous session for this id. In CI the agent directory is fresh on every
   # runner, so a revise run there is a new conversation that reads the diff and the feedback
   # instead. Locally both the session and the working tree survive, so it genuinely continues.
-  local continue_args=''
+  # A revise run resumes the issue's own session; everything else creates or reopens it by id.
+  # --session and --session-id are mutually exclusive in pi, and --continue cannot be combined
+  # with --session-id at all.
+  local session_args
   if [ "$REVISE" = 1 ] && [ "$mode" = local ]; then
-    continue_args='--continue'
+    session_args="--session aoc-$issue"
+  else
+    session_args="--session-id aoc-$issue"
   fi
-  # shellcheck disable=SC2086  # continue_args is one optional flag or nothing
+  # shellcheck disable=SC2086  # session_args is exactly one flag and one value
   with_timeout pi --print --mode json \
     --provider "$PI_PROVIDER" --model "$PI_MODEL" --thinking "$PI_THINKING" \
     --tools "$PI_TOOLS" --approve \
-    --session-id "aoc-$issue" \
-    $continue_args \
+    $session_args \
     "$@" \
     "@$WORK/brief.md" "$PI_INSTRUCTIONS"
 }
@@ -365,7 +377,7 @@ trace_url=''
 if [ "$AOC_TRACED" = 1 ] && [ -z "${LANGFUSE_PI_PARENT_TRACE_ID:-}" ]; then
   # The plugin flushes on shutdown; give the API a moment before asking for the newest trace.
   sleep 5
-  trace_url=$(bash scripts/langfuse-link.sh --since "$run_started" \
+  trace_url=$(bash "$HELPERS/langfuse-link.sh" --since "$run_started" \
     --environment "$LANGFUSE_TRACING_ENVIRONMENT" --model "$PI_MODEL" 2>/dev/null || true)
   if [ -n "$trace_url" ]; then
     log "langfuse: $trace_url"
@@ -389,7 +401,7 @@ changed=$(git status --porcelain --untracked-files=all | sed 's/^...//')
 if [ -z "$changed" ]; then
   fail 'the agent did not change any file'
 fi
-printf '%s\n' "$changed" | scripts/check-surface.sh --day "$day" >>"$LOG" 2>&1 ||
+printf '%s\n' "$changed" | "$HELPERS/check-surface.sh" --day "$day" >>"$LOG" 2>&1 ||
   fail 'the agent touched files outside the allowed surface; see the log'
 log 'verify ok'
 
