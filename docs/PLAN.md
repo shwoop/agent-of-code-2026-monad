@@ -233,16 +233,18 @@ Rules enforced in the workflow, not in prose:
 One script, two modes. `TASK_MODE=local|ci` only changes where logs go and whether it pushes.
 
 ```text
-STAGE 0  parse        gh issue view N --json body,labels → $WORK/brief.md + aoc.json
+STAGE 0  parse        gh issue view N --json body,labels -> $WORK/brief.md + aoc.json
 STAGE 1  guard        refuse if claimed/pr-open; add aoc:claimed + aoc:in-progress
-STAGE 2  worktree     git switch -c aoc/day07-part2 origin/main   (local: reuse if exists)
-STAGE 3  scaffold     scripts/new-day.sh 7 --sample-from-brief
+STAGE 2  branch       git switch -c aoc/day07-issueN origin/main   (local: reuse if exists)
+STAGE 3  scaffold     scripts/new-day.sh 7, then apply the fixtures from the issue
 STAGE 4  input        scripts/fetch-input.sh 7  (skipped if AOC_SESSION unset)
-STAGE 5  agent        pi ... (below), stdout → $WORK/pi-events.jsonl
-STAGE 6  verify       cabal build all && cabal test all ; git diff --quiet && fail
-STAGE 7  answers      cabal run aoc2026 -- 7 1 inputs/day07.txt   (both parts, sample+real)
-STAGE 8  commit+PR    git-ai-aware commit, push, gh pr create, issue → aoc:pr-open
-STAGE 9  report       comment: answers, commands, cost, trace URL, Jev triage
+STAGE 5  feedback     revise runs only: reviewer feedback newer than the last commit
+STAGE 6  agent        pi ... (below), stdout -> $WORK/pi-events.jsonl
+STAGE 7  verify       cabal build all && cabal test all ; file surface ; non-empty diff
+STAGE 8  answers      cabal run aoc2026 -- 7 1 inputs/day07.txt   (both parts, sample+real)
+STAGE 9  commit       git-ai-aware commit
+STAGE 10 pr           push, gh pr create, issue -> aoc:pr-open
+STAGE 11 report       comment: answers, commands, cost, trace URL, Jev triage
 ```
 
 ### 5.1 The pi invocation (the core of the whole thing)
@@ -421,7 +423,8 @@ Trigger: `issues: [labeled]` on `aoc:changes-requested`.
 - Append your latest review comments (`gh api repos/:o/:r/pulls/N/reviews` + issue comments) to
   `$WORK/brief.md`.
 - `pi --continue --session-id aoc-<issue>` — same session, same context, so the agent has its own previous
-  reasoning and your notes.
+  reasoning and your notes. **Local only**: a CI runner has no previous session, so a revise run there is a
+  fresh conversation that reads the diff and the collected feedback instead.
 - `git commit --amend`-free: new commit `address review: …`, push to the same branch.
 
 ### 6.4 `git-ai.yml`

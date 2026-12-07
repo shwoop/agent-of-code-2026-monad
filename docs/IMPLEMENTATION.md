@@ -190,7 +190,7 @@ the whole project works. Do not touch CI in M2.
 | M2.1 | M | `.pi/AGENTS.md` + `.pi/settings.json` |
 | M2.2 | S | `scripts/fetch-input.sh` (AOC_SESSION → `inputs/`) |
 | M2.3 | S | `scripts/new-day.sh` scaffold |
-| M2.4 | M | Runner stage 5: the pi invocation and its environment |
+| M2.4 | M | Runner stage 6: the pi invocation and its environment |
 | M2.5 | M | Runner stages 6–9: verify, answers, commit, PR, report |
 | M2.6 | S | First end-to-end local run + review of the PR by hand |
 

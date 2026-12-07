@@ -7,12 +7,13 @@
 #   2 branch    create or reuse the aoc/... branch
 #   3 scaffold  create the day module and apply the fixtures
 #   4 input     fetch the real input into inputs/ (skipped without AOC_SESSION)
-#   5 agent     run pi, then check that it actually did something
-#   6 verify    build, test, sample parity, file-surface and non-empty-diff gates
-#   7 answers   run sample and real input for the PR body
-#   8 commit    commit the branch
-#   9 pr        push, open the pull request, move the labels
-#   10 report   cost, session id, optional triage
+#   5 feedback  revise runs only: reviewer feedback newer than the last commit
+#   6 agent     run pi, then check that it actually did something
+#   7 verify    build, test, sample parity, file-surface and non-empty-diff gates
+#   8 answers   run sample and real input for the PR body
+#   9 commit    commit the branch
+#   10 pr       push, open the pull request, move the labels
+#   11 report   cost, session id, optional triage
 #
 # usage: agent-run.sh ISSUE [ci|local] [--dry-run] [--from-file FILE] [--stage-max N]
 #
@@ -187,6 +188,10 @@ fi
 
 # --- stage 2: branch -------------------------------------------------------------------------
 stage 2 branch
+if [ "$dry_run" = 1 ]; then
+  log "  [dry-run] would switch to $branch from origin/main"
+  pr_number=''
+else
 pr_number=''
 if [ "$REVISE" = 1 ]; then
   pr_json=$(gh pr list --head "$branch" --state open --json number,url --jq '.[0] // empty')
@@ -209,17 +214,27 @@ else
     log "created $branch from origin/main"
   fi
 fi
+fi
 
 # --- stage 3: scaffold -----------------------------------------------------------------------
 stage 3 scaffold
-scripts/new-day.sh "$day" >>"$LOG"
-mkdir -p "$fixture"
-cp "$WORK/sample.txt" "$fixture/sample.txt"
-cp "$WORK/expected.txt" "$fixture/expected.txt"
-log "fixtures written to $fixture"
+if [ "$dry_run" = 1 ]; then
+  log "  [dry-run] would scaffold day $day2 and write fixtures to $fixture"
+else
+  scripts/new-day.sh "$day" >>"$LOG"
+  mkdir -p "$fixture"
+  cp "$WORK/sample.txt" "$fixture/sample.txt"
+  cp "$WORK/expected.txt" "$fixture/expected.txt"
+  log "fixtures written to $fixture"
+fi
 
 # --- stage 4: input --------------------------------------------------------------------------
 stage 4 input
+if [ "$dry_run" = 1 ]; then
+  log "  [dry-run] would fetch inputs/day$day2.txt (skipped without AOC_SESSION)"
+  log 'dry run complete: stages 0-4 checked, nothing written'
+  exit 0
+fi
 scripts/fetch-input.sh "$day" >>"$LOG" || log 'input fetch failed; continuing in sample-only mode'
 input_file="inputs/day$day2.txt"
 if [ -s "$input_file" ]; then
@@ -229,9 +244,11 @@ else
   log 'no real input available: sample-only mode'
 fi
 
-# --- stage 4.5: reviewer feedback (revise runs only) -----------------------------------------
+# --- stage 5: feedback -----------------------------------------------------------------------
+# Revise runs only. Kept in its own stage so `--stage-max 4` exercises the whole pipeline without
+# needing an open pull request to collect feedback from.
 if [ "$REVISE" = 1 ]; then
-  stage 45 feedback
+  stage 5 feedback
   since=$(git log -1 --format=%cI)
   scripts/collect-feedback.sh "$issue" "$pr_number" --since "$since" >"$WORK/feedback.md" 2>>"$LOG" ||
     log 'could not collect feedback; continuing with the existing brief'
@@ -247,8 +264,8 @@ if [ "$REVISE" = 1 ]; then
   fi
 fi
 
-# --- stage 5: agent --------------------------------------------------------------------------
-stage 5 agent
+# --- stage 6: agent --------------------------------------------------------------------------
+stage 6 agent
 if has_label aoc:hard; then
   PI_MODEL="$PI_MODEL_HARD"
   log "escalated model: $PI_MODEL (aoc:hard)"
@@ -314,8 +331,8 @@ cost=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "assist
 cost=$(awk -v c="$cost" 'BEGIN { printf "%.6f", c + 0 }')
 log "agent done: turns=$turns cost=\$$cost"
 
-# --- stage 6: verify -------------------------------------------------------------------------
-stage 6 verify
+# --- stage 7: verify -------------------------------------------------------------------------
+stage 7 verify
 cabal build all --enable-tests >>"$LOG" 2>&1 || fail 'the project does not build'
 cabal test all >>"$LOG" 2>&1 || fail 'the test suite fails'
 
@@ -333,8 +350,8 @@ printf '%s\n' "$changed" | scripts/check-surface.sh --day "$day" >>"$LOG" 2>&1 |
   fail 'the agent touched files outside the allowed surface; see the log'
 log 'verify ok'
 
-# --- stage 7: answers ------------------------------------------------------------------------
-stage 7 answers
+# --- stage 8: answers ------------------------------------------------------------------------
+stage 8 answers
 answers_md="$WORK/answers.md"
 : >"$answers_md"
 for p in 1 2; do
@@ -352,8 +369,8 @@ for p in 1 2; do
 done
 cat "$answers_md" >>"$LOG"
 
-# --- stage 8: commit -------------------------------------------------------------------------
-stage 8 commit
+# --- stage 9: commit -------------------------------------------------------------------------
+stage 9 commit
 if [ "$mode" = ci ]; then
   export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-aoc-agent}"
   export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-aoc-agent@users.noreply.github.com}"
@@ -372,8 +389,8 @@ git commit --quiet --message "$commit_subject" --message "Closes #$issue" --mess
   "turns: $turns, cost: \$$cost, model: $PI_MODEL" || fail 'git commit failed'
 log "committed $(git rev-parse --short HEAD)"
 
-# --- stage 9: pr -----------------------------------------------------------------------------
-stage 9 pr
+# --- stage 10: pr -----------------------------------------------------------------------------
+stage 10 pr
 if [ "$dry_run" = 1 ]; then
   log "would push $branch and open a pull request"
 else
@@ -422,8 +439,8 @@ else
   comment "Pull request: $pr_url"
 fi
 
-# --- stage 10: report ------------------------------------------------------------------------
-stage 10 report
+# --- stage 11: report ------------------------------------------------------------------------
+stage 11 report
 log "done: day $day part $part, turns=$turns, cost=\$$cost"
 if [ -n "$from_file" ]; then
   log 'fixture run: no GitHub mutations were performed'

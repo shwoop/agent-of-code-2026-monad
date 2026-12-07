@@ -89,8 +89,8 @@ gh workflow run agent.yml  -f issue=<N> -f stage_max=4
 gh workflow run revise.yml -f issue=<N> -f stage_max=4
 ```
 
-Stages: 0 parse, 1 guard, 2 branch, 3 scaffold, 4 input, 5 agent, 6 verify, 7 answers, 8 commit,
-9 pr, 10 report.
+Stages: 0 parse, 1 guard, 2 branch, 3 scaffold, 4 input, 5 feedback, 6 agent, 7 verify,
+8 answers, 9 commit, 10 pr, 11 report.
 
 ## 6. Re-running a failed issue
 
