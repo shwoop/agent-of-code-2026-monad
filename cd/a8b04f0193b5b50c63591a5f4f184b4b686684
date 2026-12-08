@@ -1,0 +1,24 @@
+scripts/agent-run.sh
+  s_09127009856b41::t_67fafc0fc3828d 450-452,454-457,461-462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cda8b04f0193b5b50c63591a5f4f184b4b686684",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_09127009856b41": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25716-5ed4-7186-85db-e7e5e42cdd1f",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
