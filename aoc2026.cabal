@@ -1,6 +1,6 @@
 cabal-version:      3.0
 name:               aoc2026
-version:            0.1.0.0
+version:            1.0.0.0
 synopsis:           Advent of Code 2026, solved in Haskell
 description:        One module per day, sample-driven tests, a tiny CLI.
 license:            MIT
