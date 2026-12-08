@@ -21,7 +21,7 @@ change if you disagree is called out as a **decision gate**:
 - D1 repo is **private**
 - D2 answers are **never auto-submitted** to adventofcode.com
 - D3 one `scripts/agent-run.sh` for both local and CI
-- D4 one default model + `aoc:hard` escalation label
+- D4 one default model + optional `model:<id>` issue label
 - D5 one issue = one day/part = one PR
 - D6 CI job container + tool allowlist
 
@@ -123,9 +123,10 @@ Goal: adding a label moves an issue through `aoc:claimed` → `aoc:in-progress` 
 
 Create all labels with the exact names from `PLAN.md` §4.2, with colours and a short description each:
 `aoc:new`, `aoc:ready`, `aoc:claimed`, `aoc:in-progress`, `aoc:pr-open`, `aoc:changes-requested`,
-`aoc:done`, `aoc:failed`, `aoc:hard`. Idempotent (`gh label create … || gh label edit …`).
+`aoc:done`, `aoc:failed`. Model overrides use ad-hoc `model:<id>` labels and are not created here.
+Idempotent (`gh label create … || gh label edit …`).
 
-**verify:** running it twice changes nothing and exits 0; `gh label list | grep aoc:` shows nine.
+**verify:** running it twice changes nothing and exits 0; `gh label list | grep aoc:` shows eight.
 
 ### M1.2 Issue form
 
@@ -235,8 +236,8 @@ Implement exactly `PLAN.md` §5.1. Non-negotiables:
   read,bash,edit,write,grep,find,ls`, `--session-id "aoc-${ISSUE}"`.
 - `timeout 25m`, and capture the exit code; `124` gets its own message ("timed out at 25m").
 - Export `AOC_DAY/AOC_PART/AOC_ISSUE/AOC_HAVE_INPUT` so later stages (and the M4 extension) can label traces.
-- Model selection: `PI_MODEL` env default; if the issue carries `aoc:hard`, raise it from a table at the top of
-  the script (**decision gate D4** — leave the second entry as a TODO with a comment until you pick it).
+- Model selection: `PI_MODEL` env default; an issue label `model:<id>` overrides it via
+  `scripts/select-model.sh` (**decision gate D4** — one default, no escalation ladder).
 
 **verify:** the fake day is solved, `pi-events.jsonl` contains ≥1 `message` and ≥1 `tool_execution` record, and
 `jq -r 'select(.type=="message") | .message.usage.cost.total' … | awk '{s+=$1} END {print s}'` prints a non-zero
@@ -443,7 +444,7 @@ Legend: `[x]` done and verified · `[~]` built, verification blocked on somethin
 - [x] M0.5 `.github/workflows/ci.yml` green, cache hit on the second run
 
 ### M1 Intake
-- [x] M1.1 `scripts/setup-labels.sh` (nine labels, idempotent)
+- [x] M1.1 `scripts/setup-labels.sh` (eight labels, idempotent)
 - [x] M1.2 `.github/ISSUE_TEMPLATE/day.yml`
 - [x] M1.3 `scripts/parse-issue.sh` + four fixtures in `docs/fixtures/`
 - [x] M1.4 `scripts/agent-run.sh` stages 0–1 with `--dry-run`

@@ -20,7 +20,6 @@ label() {
 label 'aoc:new'               'b60205' 'Filed by the issue form; not dispatched yet'
 label 'aoc:ready'             '0e8a16' 'Human handoff: dispatch the agent for this issue'
 label 'aoc:changes-requested' 'd93f0b' 'Human review feedback; re-run the agent on the open PR'
-label 'aoc:hard'              '6f42c1' 'Escalate to the stronger model for this issue'
 
 # Runner-owned states.
 label 'aoc:claimed'    'fbca04' 'The runner has taken ownership of this issue'

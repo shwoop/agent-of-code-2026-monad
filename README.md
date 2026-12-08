@@ -42,7 +42,9 @@ credentials from secrets. `docs/GITHUB_SETUP.md` has the secrets, the bot PAT an
 
 ## The label state machine
 
-Labels are the lock and the log. Only `aoc:ready` dispatches, and only a human sets it.
+Labels are the lock and the log. Only a human-set `aoc:ready` starts a fresh solve. A
+`model:<id>` label is an annotation that can re-dispatch an issue already carrying `aoc:ready`
+or `aoc:changes-requested`.
 
 ```mermaid
 stateDiagram-v2
@@ -61,6 +63,18 @@ stateDiagram-v2
 A failed run deliberately keeps `aoc:claimed`: money must not be spent twice without a human reading
 the log first.
 
+### Choosing a model
+
+Add a label named `model:<openrouter-id>` to select the model for one issue:
+
+```bash
+gh issue edit 16 --add-label 'model:z-ai/glm-5.3-flash'
+```
+
+The runner passes the part after `model:` to `pi --model` with `--provider openrouter`. Remove an old
+model label before adding a new one; two `model:*` labels fail the run before any tokens are spent.
+There is no separate hard-model tier.
+
 ## Shape of the code
 
 | Path | What it is |
@@ -71,6 +85,7 @@ the log first.
 | `test/Spec.hs` | Data-driven: every fixture directory is a test, no per-day test code |
 | `app/Main.hs` | `aoc2026 DAY PART [FILE]`, stdin when no file |
 | `scripts/agent-run.sh` | The one entrypoint: 11 stages, local and CI |
+| `scripts/select-model.sh` | Resolves the optional `model:<id>` issue label |
 | `.pi/AGENTS.md` | The brief the agent works from — the highest-leverage file here |
 | `inputs/` | Real inputs, gitignored, fetched once per day at run time |
 

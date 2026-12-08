@@ -52,6 +52,8 @@ edit. It never guessed an answer; it converged on the sample.
 
 ## Decision for December
 
-Keep the default model. $0.004 for a solved toy is cheap enough that escalating on a hunch would cost
-more in review time than it saves. `aoc:hard` stays for the day that fails twice, and `PI_MODEL_HARD`
-needs a real choice before then (currently a placeholder id).
+Keep the default model. $0.004 for a solved toy is cheap enough that changing models on a hunch would
+cost more in review time than it saves.
+
+Superseded by issue #16: `model:<id>` labels are now the only per-issue override. The old `aoc:hard`
+label and `PI_MODEL_HARD` escalation target were removed.

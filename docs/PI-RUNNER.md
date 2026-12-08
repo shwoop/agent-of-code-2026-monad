@@ -49,26 +49,22 @@ safe:
 
 ## Model selection
 
-The default is `deepseek/deepseek-v4.1-flash-1017:floor`. `:floor` is OpenRouter provider routing: use the
-cheapest endpoint that serves the model. Same prompt, measured on this account:
+The default is `deepseek/deepseek-v4.1-flash-1017`, the id that answers on this account.
+`PI_MODEL` overrides it for every run; an issue label overrides it for one issue:
 
-| Model id | Cost |
-|---|---|
-| `deepseek/deepseek-v4.1-flash-1017` | $0.000274 |
-| `deepseek/deepseek-v4.1-flash-1017:floor` | **$0.000093** |
+```bash
+gh issue edit 16 --add-label 'model:z-ai/glm-5.3-flash'
+```
 
-Two costs come with it, both understood:
+The runner reads labels from the parsed `aoc.json`, strips the `model:` prefix and passes the remainder
+to `pi --model`, always with `--provider openrouter`. The label above therefore selects
+`https://openrouter.ai/z-ai/glm-5.3-flash`. Local fixture runs and CI use the same resolver.
 
-- **No metadata.** pi prints `Model "…:floor" not found for provider "openrouter". Using custom model
-  id`, so it does not know the context window or thinking capabilities. Token counts and cost still come
-  from the provider (`totalFromProvider: true`), so reporting is unaffected; `--thinking high` may have
-  less effect than on a known model.
-- **The cheapest upstream is occasionally wrong.** The undated `deepseek/deepseek-v4.1-flash` answers 400
-  from CoreWeave. Stage 6 therefore makes exactly one retry on `PI_MODEL_FALLBACK` (default: the plain
-  dated id), and only for provider errors — a timeout or a bad flag would fail identically twice. This
-  was verified end to end: the 400 path logged the retry and then solved in 11 turns for $0.0036.
+Exactly one `model:*` label is allowed. Empty ids, whitespace, ids without `author/model`, and unsafe
+characters fail before the agent starts. An old `aoc:hard` label is ignored; there is no escalation tier.
 
-Override with `PI_MODEL`. An issue labelled `aoc:hard` switches to `PI_MODEL_HARD`.
+Adding `model:*` to an issue that already carries `aoc:ready` or `aoc:changes-requested` also dispatches
+a run. A model label alone never starts an unready issue.
 
 ## Sessions
 
