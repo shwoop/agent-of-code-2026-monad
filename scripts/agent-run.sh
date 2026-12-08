@@ -447,11 +447,19 @@ cabal build all --enable-tests >>"$LOG" 2>&1 || fail 'the project does not build
 cabal test all >>"$LOG" 2>&1 || fail 'the test suite fails'
 
 if [ -s "$fixture/expected.txt" ]; then
+  # The same grammar the test suite reads: blank lines and `#` comments are skipped, everything else
+  # is `PART: ANSWER`. test/Spec.hs (readExpected) owns this definition; keep the two in step, or a
+  # fixture the tests accept fails here with a message about a part called `#` (issue #14).
   while read -r p want; do
+    case "$p" in
+      1|2) ;;
+      *) fail "expected.txt has a line that is not 'PART: ANSWER': '$p $want'" ;;
+    esac
     got=$(cabal -v0 run aoc2026 -- "$day" "$p" "$fixture/sample.txt" 2>>"$LOG" || true)
     [ "$got" = "$want" ] || fail "part $p on the sample returned '$got', expected '$want'"
     log "sample part $p: $got ok"
-  done < <(sed 's/^\([12]\): /\1 /' "$fixture/expected.txt")
+  done < <(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$fixture/expected.txt" \
+    | sed 's/^\([12]\): /\1 /')
 else
   log 'no expected.txt: sample parity not checked (fixtures are gitignored)'
 fi
