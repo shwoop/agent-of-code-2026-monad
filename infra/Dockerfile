@@ -12,16 +12,13 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       age \
       bash \
-      binutils \
+      build-essential \
       ca-certificates \
       curl \
-      gcc \
       gh \
       git \
       jq \
-      libc6-dev \
       libgmp-dev \
-      make \
       pkg-config \
       python3 \
       ripgrep \
