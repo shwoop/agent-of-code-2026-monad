@@ -1,0 +1,24 @@
+infra/Dockerfile
+  s_e1773597cbe739::t_e02774b0c715e3 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9832818a5f6d219ec123b9d03cc9f376e3f4c188",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e1773597cbe739": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25c15-96d2-7448-ad36-0063336cf74b",
+        "model": "muse-ember-1.1:free"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
