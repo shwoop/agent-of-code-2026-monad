@@ -72,6 +72,10 @@ jobs:
         with:
           ghc-version: '9.14.1'
           cabal-version: '3.16.1.0'
+          # Index comes from the cache below (plan pinned by index-state
+          # in cabal.project); setup's own `cabal update` ran before the
+          # cache restore and cost up to ~30s here. See ci.yml (#25).
+          cabal-update: 'false'
 
       # Node is only needed for the pi CLI itself.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -117,18 +121,23 @@ jobs:
           plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
           echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan" >> "$GITHUB_OUTPUT"
 
+      # Cache the store and the package index only, never dist-newstyle
+      # (configuration-sensitive; see ci.yml, #25).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cabal-cache
         with:
           path: |
             ~/.cabal/store
-            dist-newstyle
+            ~/.cabal/packages
           key: ${{ steps.cache.outputs.version }}
           restore-keys: |
             ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
 
-      # A truncated Hackage index is a CDN hiccup, not a build failure:
-      # the store cache usually makes re-resolution unnecessary.
+      # Pinned index-state makes the cached index sufficient; fetch a
+      # fresh one only on a cache miss. A truncated Hackage index is a
+      # CDN hiccup, not a build failure: fall back to the cached index.
       - name: Update the package index
+        if: steps.cabal-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           cabal update \
