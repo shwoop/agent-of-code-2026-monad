@@ -55,18 +55,22 @@ jobs:
           set -euo pipefail
           src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
           plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
-          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan" >> "$GITHUB_OUTPUT"
+          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan-v2" >> "$GITHUB_OUTPUT"
 
-      # Cache the store and the package index only. dist-newstyle is NOT
-      # cached: it is configuration-sensitive, and ci/agent alternating
-      # build/test configurations made every restore report
-      # "configuration changed" and reconfigure anyway.
+      # Cache store + package index + dist-newstyle. dist-newstyle matters
+      # here: without its cached plan, cabal re-solves and reconfigures
+      # every component on every run (~35s measured on #27 attempt 2).
+      # It was unstable before #25 only because the floating index-state
+      # changed the plan daily; with the plan pinned it now hits cleanly.
+      # The -v2 key suffix seeds a fresh entry that includes it (cache
+      # entries are immutable, so an exact hit could never gain the path).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: cabal-cache
         with:
           path: |
             ~/.cabal/store
             ~/.cabal/packages
+            dist-newstyle
           key: ${{ steps.cache.outputs.version }}
           restore-keys: |
             ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
