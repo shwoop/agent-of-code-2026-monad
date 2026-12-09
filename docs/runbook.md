@@ -58,6 +58,10 @@ You will see: `FAILED: the agent touched files outside the allowed surface`, or 
 say), the runner allows `aoc2026.cabal` already; anything else means either the agent went wrong or
 the allowlist needs widening. Widening it is a deliberate commit, not something to do mid-run.
 
+In CI the check applies only to agent day pull requests, whose head branch is `aoc/dayNN-*`;
+`scripts/is-day-branch.sh` decides this. A human tooling PR can change the harness itself, so the day
+allowlist is not applied to it.
+
 ## `cabal` cannot resolve, or the build takes ten minutes in CI
 
 You will see: the Build step sitting in `Resolving dependencies`, or `Could not resolve dependencies`.

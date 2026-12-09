@@ -69,14 +69,20 @@ jobs:
       - name: Test
         run: cabal test all
 
-      # The same allowlist the runner enforces before committing, applied to the
-      # pull request as a whole. One definition, two enforcers.
+      # The same allowlist the runner enforces before committing, applied to
+      # agent day pull requests as a whole. Human tooling PRs are reviewed
+      # directly; the day allowlist does not describe their file surface.
       - name: Check the file surface
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
+          if ! scripts/is-day-branch.sh "$HEAD_REF"; then
+            echo "check-surface: skipped, $HEAD_REF is not an agent day branch"
+            exit 0
+          fi
           git fetch --quiet origin "$BASE_REF"
           files=$(git diff --name-only "origin/$BASE_REF...HEAD")
           if [ -z "$files" ]; then

@@ -70,12 +70,13 @@ The agent is a language model with a shell. The gates are the only thing between
 | Exit-code trust | Reads `pi-events.jsonl` for `stopReason: error` | `pi` exiting 0 while every request failed |
 | Non-empty diff | `git status --porcelain` | A run that burned tokens and changed nothing |
 | File surface | `scripts/allowed-paths.txt` via `check-surface.sh` | Edits to other days, tests, harness, workflows |
-| Same allowlist twice | `ci.yml` applies it to the whole PR | A surface violation introduced after the runner's check |
+| Same allowlist twice | `ci.yml` applies it to the whole day PR | A surface violation introduced after the runner's check |
 | Nothing to revise | Stage 5 emptiness check | Spending money on a run with no instruction |
 
 `allowed-paths.txt` is a single file with one entry per permitted path, `{day}` substituted. If a change
 genuinely needs a wider surface, that is a deliberate commit to that file, reviewed like any other —
-not something a run can do for itself.
+not something a run can do for itself. CI applies it only to `aoc/dayNN-*` branches, which the runner
+creates; human tooling PRs can change the harness itself.
 
 ## Data flow
 
