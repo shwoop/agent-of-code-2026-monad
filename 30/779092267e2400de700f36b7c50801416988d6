@@ -1,0 +1,26 @@
+.github/workflows/agent.yml
+  s_e1773597cbe739::t_0a6a466a4afa4d 59-63
+infra/Dockerfile
+  s_e1773597cbe739::t_88ff575da6ec34 15,18,22,24,38-42,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "30779092267e2400de700f36b7c50801416988d6",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e1773597cbe739": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25c15-96d2-7448-ad36-0063336cf74b",
+        "model": "muse-ember-1.1:free"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
