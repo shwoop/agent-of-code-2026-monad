@@ -68,7 +68,6 @@ PI_PROVIDER=${PI_PROVIDER:-openrouter}
 # The id that actually answers on this account; `deepseek-v4.1-flash` without the date suffix
 # 400s from one of its upstreams.
 PI_MODEL=${PI_MODEL:-deepseek/deepseek-v4.1-flash-1017}
-PI_MODEL_HARD=${PI_MODEL_HARD:-anthropic/claude-sonnet-5.5}
 PI_THINKING=${PI_THINKING:-high}
 PI_TIMEOUT=${PI_TIMEOUT:-25m}
 PI_TOOLS=${PI_TOOLS:-read,bash,edit,write,grep,find,ls}
@@ -329,9 +328,10 @@ fi
 
 # --- stage 6: agent --------------------------------------------------------------------------
 stage 6 agent
-if has_label aoc:hard; then
-  PI_MODEL="$PI_MODEL_HARD"
-  log "escalated model: $PI_MODEL (aoc:hard)"
+if ! PI_MODEL=$(bash "$HELPERS/select-model.sh" \
+    "$WORK/aoc.json" "$PI_MODEL" 2>"$WORK/model-error.txt")
+then
+  fail "model selection failed: $(cat "$WORK/model-error.txt")"
 fi
 log "model=$PI_MODEL thinking=$PI_THINKING provider=$PI_PROVIDER"
 run_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)

@@ -7,7 +7,8 @@ authenticated and run from the repo root.
 
 - Private repository `shwoop/agent-of-code-2026-monad` (Advent of Code asks that puzzle text and
   personal inputs are not published, and both pass through issues and fixtures).
-- Nine `aoc:*` labels, created by `scripts/setup-labels.sh`.
+- Eight `aoc:*` labels, created by `scripts/setup-labels.sh`. Model overrides use ad-hoc
+  `model:<openrouter-id>` labels, which are not managed by that script.
 - `main` is the only long-lived branch; the workflows reference `origin/main`.
 
 ## 1. Secrets

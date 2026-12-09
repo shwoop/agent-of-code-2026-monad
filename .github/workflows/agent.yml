@@ -8,6 +8,8 @@ name: agent
 #
 #   * a human adds `aoc:ready`             -> solve
 #   * a human adds `aoc:changes-requested` -> revise the open pull request
+#   * a human adds `model:<id>` -> solve/revise with that model when the issue
+#                                  already has a trigger label
 #   * a manual dispatch                    -> either, and the way this is
 #     tested up to a given stage without spending model tokens
 on:
@@ -46,7 +48,11 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.label.name == 'aoc:ready' ||
-      github.event.label.name == 'aoc:changes-requested'
+      github.event.label.name == 'aoc:changes-requested' ||
+      (github.event_name == 'issues' &&
+       startsWith(github.event.label.name, 'model:') &&
+       (contains(github.event.issue.labels.*.name, 'aoc:ready') ||
+        contains(github.event.issue.labels.*.name, 'aoc:changes-requested')))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -133,12 +139,24 @@ jobs:
       - name: Decide mode
         env:
           LABEL: ${{ github.event.label.name }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
           REVISE_INPUT: ${{ inputs.revise }}
           ISSUE: ${{ github.event.issue.number || inputs.issue }}
         run: |
           set -euo pipefail
-          if [ "$LABEL" = 'aoc:changes-requested' ] \
-            || [ "$REVISE_INPUT" = 'true' ]; then
+          # A model label can arrive after either trigger. Use the full
+          # issue label list to decide solve versus revise.
+          revise=0
+          case "$LABEL" in
+            aoc:changes-requested) revise=1 ;;
+            model:*)
+              case ",$LABELS," in
+                *,aoc:changes-requested,*) revise=1 ;;
+              esac
+              ;;
+          esac
+          if [ "$REVISE_INPUT" = 'true' ]; then revise=1; fi
+          if [ "$revise" = 1 ]; then
             args='--revise'
             kind='revise'
           else

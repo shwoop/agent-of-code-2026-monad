@@ -20,7 +20,7 @@ plan. This file is the strategy; that file is the checklist.
 | D1 | Repo visibility | **Private** | AoC's About page asks that you not publish puzzle text or your inputs. The issue body, the sample fixtures, and the puzzle transcripts all contain puzzle text. Private keeps that request satisfied. |
 | D2 | Does the agent submit answers to adventofcode.com | **No. Never.** Answers are printed into the PR body; the human submits | Wrong answers trigger a submission cooldown, and the runner would need your session cookie on a public-ish surface. Review-by-human is the whole point of the loop. |
 | D3 | Primary execution venue | **Same script, both places** — `scripts/agent-run.sh` is the only entrypoint; CI calls it, you call it | Local iteration when a day is hard, CI when you're away. No two implementations to keep in sync. |
-| D4 | One model or a ladder | **One default + one escalation label** (`aoc:hard` swaps `PI_MODEL`) | CI runs are cold-cache, so there is no cache economics to exploit inside a run. Per-issue model choice beats mid-run switching. |
+| D4 | One model or a ladder | **One default + optional per-issue model label** (`model:<id>` overrides `PI_MODEL`) | An explicit model choice beats a vague escalation tier and needs no second env var to maintain. |
 | D5 | Scope of the agent | **One issue = one day/part = one PR.** No multi-day batches | Keeps diffs reviewable and language modules conflict-free. |
 | D6 | Sandbox | CI job container + tool allowlist; local runs uninstrumented | Pi has no built-in sandbox; the runner gives the agent `bash`, so the boundary matters. |
 
@@ -219,7 +219,7 @@ Auto-label on create: `aoc:new`.
 | `aoc:changes-requested` | **you** | triggers a revise run on the existing branch |
 | `aoc:done` | merge automation | merged |
 | `aoc:failed` | runner | agent gave up or verify failed; comment explains |
-| `aoc:hard` | you | escalate model for this issue (`aoc:ready` + `aoc:hard`) |
+| `model:<id>` | you | OpenRouter model override; does not change state |
 
 Rules enforced in the workflow, not in prose:
 
@@ -498,7 +498,7 @@ solo repo, secrets + branch protection is enough.
   2,000 min/month free tier, so the container + store cache matters (a cold Haskell build per issue eats
   ~10 min). Local mode is free — use it for hard days.
 - Log `usage.cost` from `pi-events.jsonl` into the PR comment so spend is visible per issue.
-- `aoc:hard` is the only road to a pricier model, and it is a human label.
+- A human-set `model:<id>` label is the only road to a different model.
 
 ---
 
@@ -538,10 +538,10 @@ Keep it short and imperative. Contents that matter:
 
 ### 7.3 Model choice
 
-| Label | Model | Reason |
+| Source | Model | Reason |
 |---|---|---|
-| default | `openrouter/deepseek/deepseek-v4.1-flash` | cheap, adequate for AoC-sized problems, plenty of Haskell pattern mass |
-| `aoc:hard` | one tier up (e.g. a Claude/GPT-class model via OpenRouter) | a specific puzzle defeated the default twice |
+| default | `deepseek/deepseek-v4.1-flash-1017` | cheap, adequate for AoC-sized problems, plenty of Haskell pattern mass |
+| `model:<id>` | any OpenRouter id named on the issue | explicit, auditable per-issue choice; no ladder to maintain |
 
 No `worker`/`scout`/`oracle` scaffold — a single `pi --print` run is the whole agent. Sub-agents would need
 the `pi-subagents` extension, and the value for a one-file change is negative.
@@ -738,7 +738,7 @@ Still open, each blocking one verification:
    which is a legitimate mode but not a solve.
 4. ~~The TypeSafe request shape~~ — confirmed against the published OpenAPI spec and verified with two
    live requests; `scripts/jev-triage.mjs` now speaks `POST /v1/systemone` correctly.
-5. **`PI_MODEL_HARD`** — the `aoc:hard` escalation target is still a placeholder id. Pick one when a
-   real puzzle defeats the default twice.
+5. ~~**`PI_MODEL_HARD`** — pick an escalation target after a second failure.~~ Resolved by issue #16:
+   the escalation tier was removed in favour of `model:<id>` labels.
 6. **A first container build** (`image.yml` dispatch), if you want the pinned image rather than
    `haskell-actions/setup` in the agent job.
