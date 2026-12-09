@@ -83,6 +83,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Steps run as the container's root user, but the workspace mount is
+      # runner-owned: git refuses it as dubious ownership (stage 0 dies on
+      # `git rev-parse`). Marking the workspace safe is the container-job
+      # standard fix; the PAT is not persisted, so this is not a token leak.
+      - name: Mark workspace safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       # git-ai's binary ships in the image, but its hooks are per-workspace,
       # so installing them stays a step. Best-effort, as before: attribution
       # is useful, a missing hook must not fail a run. Full path first in
