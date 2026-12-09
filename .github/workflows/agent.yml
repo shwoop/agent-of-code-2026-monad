@@ -34,6 +34,8 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+  # Pull the prebuilt agent container image (ghcr.io/shwoop/aoc-agent, #26).
+  packages: read
 
 # One run per issue. Cancel is off: a half-finished run that lost its lock is
 # worse than one that runs to completion. GitHub keeps at most one running and
@@ -54,6 +56,16 @@ jobs:
        (contains(github.event.issue.labels.*.name, 'aoc:ready') ||
         contains(github.event.issue.labels.*.name, 'aoc:changes-requested')))
     runs-on: ubuntu-latest
+    # Prebuilt toolchain image (#26): GHC/cabal, Node + pi (with the
+    # Langfuse plugin pre-installed), age, git-ai, gh, python3, and a warm
+    # Cabal store/index. Pinned tag: rebuild via image.yml deliberately,
+    # then bump this tag. Credentials work whether the package is public
+    # or private to this repo.
+    container:
+      image: ghcr.io/shwoop/aoc-agent:1
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 45
     steps:
       # The PAT, not GITHUB_TOKEN: pull requests opened with the default token
@@ -66,55 +78,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # haskell-actions/setup v2.8.6
-      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
-        id: setup
-        with:
-          ghc-version: '9.14.1'
-          cabal-version: '3.16.1.0'
-          # Index comes from the cache below (plan pinned by index-state
-          # in cabal.project); setup's own `cabal update` ran before the
-          # cache restore and cost up to ~30s here. See ci.yml (#25).
-          cabal-update: 'false'
-
-      # Node is only needed for the pi CLI itself.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-
-      # age encrypts answers before commit; a public key cannot leak.
-      - name: Install age
+      # git-ai's binary ships in the image, but its hooks are per-workspace,
+      # so installing them stays a step. Best-effort, as before: attribution
+      # is useful, a missing hook must not fail a run. Full path first in
+      # case the runner's PATH handling drops the image's PATH entry.
+      - name: Install git-ai hooks
         run: |
-          set -euo pipefail
-          command -v age >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq age
-          }
-          age --version
+          "$HOME/.git-ai/bin/git-ai" install-hooks \
+            || git-ai install-hooks || true
 
-      - name: Install pi
-        run: |
-          set -euo pipefail
-          npm install -g --ignore-scripts \
-            @earendil-works/pi-coding-agent@1.8.0
-          pi --version
-
-      # AI-authorship attribution. The installer path is the one
-      # `git-ai ci github install` puts in the generated Git AI workflow, so
-      # the two cannot drift. Hooks are best-effort: attribution is useful, but
-      # a missing hook must not fail a run.
-      - name: Install git-ai
-        run: |
-          set -euo pipefail
-          curl -fsSL https://usegitai.com/install.sh | bash
-          echo "$HOME/.git-ai/bin" >> "$GITHUB_PATH"
-          "$HOME/.git-ai/bin/git-ai" install-hooks || true
-          "$HOME/.git-ai/bin/git-ai" --version
-
+      # GHC version is pinned by the container image (infra/Dockerfile),
+      # so it is a literal here instead of a setup-step output. RUNNER_OS
+      # is set explicitly: inside a container the runner's own env is not
+      # something to discover by accident.
       - name: Compute cache key
         id: cache
         env:
-          GHC_VERSION: ${{ steps.setup.outputs.ghc-version }}
+          GHC_VERSION: '9.14.1'
+          RUNNER_OS: ${{ runner.os }}
         run: |
           set -euo pipefail
           src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
@@ -133,7 +114,7 @@ jobs:
             dist-newstyle
           key: ${{ steps.cache.outputs.version }}
           restore-keys: |
-            ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
+            ${{ runner.os }}-ghc9.14.1-
 
       # Pinned index-state makes the cached index sufficient; fetch a
       # fresh one only on a cache miss. A truncated Hackage index is a
@@ -194,7 +175,10 @@ jobs:
           LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
           LANGFUSE_TRACING_ENVIRONMENT: ci
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-          AOC_WORK_ROOT: ${{ runner.temp }}/aoc
+          # Container-local work root (the script's own default):
+          # runner.temp is a host path and not reliably the same path
+          # inside the job container. Matches the artifact paths below.
+          AOC_WORK_ROOT: /tmp/aoc
           AOC_PUSH_TOKEN: ${{ secrets.AOC_BOT_TOKEN }}
           # A repository *variable*, not a secret: it is a public key.
           AOC_ANSWER_RECIPIENT: ${{ vars.AOC_ANSWER_RECIPIENT }}
@@ -210,10 +194,10 @@ jobs:
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: |
-            ${{ runner.temp }}/aoc/*/run.log
-            ${{ runner.temp }}/aoc/*/pi-events.jsonl
-            ${{ runner.temp }}/aoc/*/brief.md
-            ${{ runner.temp }}/aoc/*/feedback.md
-            ${{ runner.temp }}/aoc/*/pr-body.md
+            /tmp/aoc/*/run.log
+            /tmp/aoc/*/pi-events.jsonl
+            /tmp/aoc/*/brief.md
+            /tmp/aoc/*/feedback.md
+            /tmp/aoc/*/pr-body.md
           if-no-files-found: warn
           retention-days: 30
