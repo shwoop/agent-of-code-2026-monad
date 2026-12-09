@@ -2,8 +2,13 @@ name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # No push-to-main run (#25): branch protection requires the PR `build`
+  # check with strict:true, so the merged tree is the tested tree. This
+  # weekly run is the safety net for Hackage/runner drift and for any
+  # direct pushes to main, which strict PR checks do not cover.
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,9 +38,15 @@ jobs:
         with:
           ghc-version: '9.14.1'
           cabal-version: '3.16.1.0'
+          # The index comes from the cache below (and the plan is pinned
+          # by index-state in cabal.project); setup's own `cabal update`
+          # ran before the cache restore and cost 15-30s on every run.
+          cabal-update: 'false'
 
       # Hashing the dependency surface here keeps the cache key expression
       # short enough to read; the store is versioned per GHC anyway.
+      # cabal.project is hashed too, so bumping the pinned index-state
+      # there changes the key and re-fetches the index (see below).
       - name: Compute cache key
         id: cache
         env:
@@ -44,20 +55,35 @@ jobs:
           set -euo pipefail
           src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
           plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
-          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan" >> "$GITHUB_OUTPUT"
+          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan-v2" >> "$GITHUB_OUTPUT"
 
+      # Cache store + package index + dist-newstyle. dist-newstyle matters
+      # here: without its cached plan, cabal re-solves and reconfigures
+      # every component on every run (~35s measured on #27 attempt 2).
+      # It was unstable before #25 only because the floating index-state
+      # changed the plan daily; with the plan pinned it now hits cleanly.
+      # The -v2 key suffix seeds a fresh entry that includes it (cache
+      # entries are immutable, so an exact hit could never gain the path).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cabal-cache
         with:
           path: |
             ~/.cabal/store
+            ~/.cabal/packages
             dist-newstyle
           key: ${{ steps.cache.outputs.version }}
           restore-keys: |
             ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
 
+      # The pinned index-state makes the cached index sufficient, so only
+      # fetch a fresh one on a cache miss (new plan or eviction) or on the
+      # weekly scheduled run, which proves the pinned plan still builds.
       # A truncated Hackage index is a CDN hiccup, not a build failure:
-      # the store cache usually makes re-resolution unnecessary.
+      # fall back to the cached index when there is one.
       - name: Update the package index
+        if: >-
+          github.event_name == 'schedule' ||
+          steps.cabal-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           cabal update \

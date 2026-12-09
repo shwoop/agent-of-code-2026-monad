@@ -1,2 +1,6 @@
 packages: .
 -- tested with ghc 9.14.1 / cabal 3.16.1.0
+-- Pinned (#25) so the solver plan is stable and the CI cache/index stays
+-- valid across runs. Bump deliberately in its own PR (key changes, CI
+-- re-fetches the index once); the weekly scheduled ci run smoke-tests it.
+index-state: 2026-12-07T15:37:39Z
