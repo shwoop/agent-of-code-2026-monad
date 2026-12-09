@@ -1,0 +1,14 @@
+aoc2026.cabal
+  h_a9001a9d9110ca 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af30c5b4d50f4eec829667c9d0860321e9b08f0d",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
