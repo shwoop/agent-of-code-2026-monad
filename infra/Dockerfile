@@ -12,13 +12,16 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       age \
       bash \
-      build-essential \
+      binutils \
       ca-certificates \
       curl \
+      gcc \
       gh \
       git \
       jq \
+      libc6-dev \
       libgmp-dev \
+      make \
       pkg-config \
       python3 \
       ripgrep \
@@ -32,7 +35,11 @@ ENV BOOTSTRAP_HASKELL_NONINTERACTIVE=1 \
     BOOTSTRAP_HASKELL_CABAL_VERSION=3.16.1.0 \
     BOOTSTRAP_HASKELL_INSTALL_NO_STACK=1 \
     PATH=/root/.ghcup/bin:/root/.cabal/bin:/root/.local/bin:/root/.git-ai/bin:$PATH
-RUN curl -sSf https://get-ghcup.haskell.org | sh
+# Delete ghcup's download cache in the same layer: keeping the GHC/cabal
+# bindist tarballs added ~600MB compressed to the image (measured on the
+# first publish), which directly inflates container pull time per run.
+RUN curl -sSf https://get-ghcup.haskell.org | sh \
+ && rm -rf /root/.ghcup/cache /root/.ghcup/downloads /root/.ghcup/tmp
 
 # The agent harness, pinned.
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0
@@ -57,6 +64,7 @@ COPY . /root/aoc-warm
 WORKDIR /root/aoc-warm
 RUN cabal update \
  && cabal build all --enable-tests \
+ && find /root/.cabal/packages -name '*.tar.gz' -delete \
  && rm -rf /root/aoc-warm
 
 WORKDIR /workspace

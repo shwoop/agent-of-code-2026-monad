@@ -56,6 +56,11 @@ jobs:
        (contains(github.event.issue.labels.*.name, 'aoc:ready') ||
         contains(github.event.issue.labels.*.name, 'aoc:changes-requested')))
     runs-on: ubuntu-latest
+    # Container jobs default to `sh` (dash here: no pipefail). The runner
+    # script sets `pipefail`, so every run step must be bash (#26 fix).
+    defaults:
+      run:
+        shell: bash
     # Prebuilt toolchain image (#26): GHC/cabal, Node + pi (with the
     # Langfuse plugin pre-installed), age, git-ai, gh, python3, and a warm
     # Cabal store/index. Pinned tag: rebuild via image.yml deliberately,
