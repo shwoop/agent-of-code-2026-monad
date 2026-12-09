@@ -1,0 +1,32 @@
+infra/Dockerfile
+  s_e1773597cbe739::t_405a004a497b87 23,43-56,59-60
+  s_e1773597cbe739::t_21da77e5044ef4 57-58
+scripts/agent-run.sh
+  s_e1773597cbe739::t_0a7fd267d98b8e 350-355
+.dockerignore
+  s_e1773597cbe739::t_b3e6b972428413 1-2
+.github/workflows/agent.yml
+  s_e1773597cbe739::t_7d9dae09bc9fb8 87-88
+  s_e1773597cbe739::t_920a68b47f64fd 37-38,59-68,81-85,90-93,97-98,117,178-181,197-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af493ef2ae490a8f284f0db54fe0b12b33d7e47f",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e1773597cbe739": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a25c15-96d2-7448-ad36-0063336cf74b",
+        "model": "muse-ember-1.1:free"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
