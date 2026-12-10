@@ -347,11 +347,13 @@ then
   pi_dir_args=''
   if [ "$mode" = ci ]; then
     mkdir -p "$WORK/pi-agent"
-    # The container image pre-installs the plugin in the default agent dir
-    # (#26); seed the hermetic dir from it so has_plugin finds it without a
-    # per-run `pi install`. No pre-seeded dir (bare runner) -> empty as before.
-    if [ -d "$HOME/.pi/agent" ]; then
-      cp -a "$HOME/.pi/agent/." "$WORK/pi-agent/" 2>>"$LOG" || true
+    # The container image pre-installs the plugin in PI_CODING_AGENT_DIR (#26);
+    # seed the hermetic dir from there so has_plugin finds it without a per-run
+    # `pi install`. Named explicitly rather than as ~/.pi/agent: a container job
+    # runs with HOME=/github/home, so the image's build-time $HOME is not it.
+    seed_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+    if [ -d "$seed_dir" ]; then
+      cp -a "$seed_dir/." "$WORK/pi-agent/" 2>>"$LOG" || true
     fi
     pi_dir_args="--agent-dir $WORK/pi-agent"
   fi

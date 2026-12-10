@@ -56,6 +56,11 @@ jobs:
        (contains(github.event.issue.labels.*.name, 'aoc:ready') ||
         contains(github.event.issue.labels.*.name, 'aoc:changes-requested')))
     runs-on: ubuntu-latest
+    # Must match AOC_IMAGE_TAG in infra/Dockerfile; the Verify step below fails
+    # in seconds if the two drift (env is not available in `container.image`, so
+    # the tag is a literal in both places and asserted at run time).
+    env:
+      AGENT_IMAGE_TAG: '2'
     # Container jobs default to `sh` (dash here: no pipefail). The runner
     # script sets `pipefail`, so every run step must be bash (#26 fix).
     defaults:
@@ -63,11 +68,11 @@ jobs:
         shell: bash
     # Prebuilt toolchain image (#26): GHC/cabal, Node + pi (with the
     # Langfuse plugin pre-installed), age, git-ai, gh, python3, and a warm
-    # Cabal store/index. Pinned tag: rebuild via image.yml deliberately,
-    # then bump this tag. Credentials work whether the package is public
-    # or private to this repo.
+    # Cabal store/index, all at HOME-independent paths (/opt/cabal,
+    # /opt/pi-agent) because a container job's HOME is /github/home.
+    # Pinned tag: rebuild via image.yml deliberately, then bump this tag.
     container:
-      image: ghcr.io/shwoop/aoc-agent:1
+      image: ghcr.io/shwoop/aoc-agent:2
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
@@ -90,19 +95,55 @@ jobs:
       - name: Mark workspace safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      # A container job runs with HOME=/github/home, so anything the image
+      # installed under /root is reachable only through an explicit path, and
+      # a silent miss costs the whole warm store (a fresh cabal config means
+      # every dependency is rebuilt on the first `cabal test`). Assert the
+      # paths here: seconds, instead of discovering it in a 45 minute run.
+      - name: Verify warm toolchain
+        run: |
+          set -euo pipefail
+          if [ "${AOC_IMAGE_TAG:-}" != "$AGENT_IMAGE_TAG" ]; then
+            echo "image aoc-agent:${AOC_IMAGE_TAG:-none} != $AGENT_IMAGE_TAG"
+            echo "bump AOC_IMAGE_TAG in infra/Dockerfile and here together"
+            exit 1
+          fi
+          cabal path
+          # Resolve the pinned plan in a throwaway dir: "Up to date" means the
+          # store covers it, i.e. the agent's first build only compiles this
+          # repo. Kept out of the checkout so dist-newstyle stays pristine.
+          probe=$(mktemp -d)
+          cp ./*.cabal cabal.project "$probe/"
+          deps=(build --only-dependencies all --enable-tests --dry-run)
+          plan=$(cd "$probe" && cabal "${deps[@]}" 2>&1)
+          rm -rf "$probe"
+          printf '%s\n' "$plan" | tail -n 5
+          case "$plan" in
+            *'Up to date'*) echo 'warm store: covers the pinned plan' ;;
+            *) echo '::warning::store not warm; first build will be slow' ;;
+          esac
+          # The plugin is seeded into the hermetic agent dir from here; if it is
+          # missing, the run pays a per-run `pi install` or loses tracing.
+          pi list | grep -q 'pi-observability-plugin' || {
+            dir=${PI_CODING_AGENT_DIR:-<unset>}
+            echo "pre-installed plugin missing from $dir"
+            exit 1
+          }
+
       # git-ai's binary ships in the image, but its hooks are per-workspace,
       # so installing them stays a step. Best-effort, as before: attribution
-      # is useful, a missing hook must not fail a run. Full path first in
-      # case the runner's PATH handling drops the image's PATH entry.
+      # is useful, a missing hook must not fail a run. The image path is
+      # absolute because $HOME is /github/home here, not the build-time /root.
       - name: Install git-ai hooks
         run: |
-          "$HOME/.git-ai/bin/git-ai" install-hooks \
+          /root/.git-ai/bin/git-ai install-hooks \
             || git-ai install-hooks || true
 
-      # GHC version is pinned by the container image (infra/Dockerfile),
-      # so it is a literal here instead of a setup-step output. RUNNER_OS
-      # is set explicitly: inside a container the runner's own env is not
-      # something to discover by accident.
+      # GHC version and store are pinned by the container image
+      # (infra/Dockerfile), so GHC is a literal here instead of a setup-step
+      # output, and the tag is in the key: a new image is a new store.
+      # RUNNER_OS is set explicitly: inside a container the runner's own env is
+      # not something to discover by accident.
       - name: Compute cache key
         id: cache
         env:
@@ -112,31 +153,24 @@ jobs:
           set -euo pipefail
           src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
           plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
-          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan-v2" >> "$GITHUB_OUTPUT"
+          # -v3: dist-newstyle only. The store and index now ship in the image,
+          # so caching ~/.cabal here was dead weight -- see the cache step.
+          key="$RUNNER_OS-ghc$GHC_VERSION-i$AGENT_IMAGE_TAG-$plan-v3"
+          echo "version=$key" >> "$GITHUB_OUTPUT"
 
-      # Store + package index + dist-newstyle, matching ci.yml (#25):
-      # with the pinned plan, dist-newstyle reuse is stable and avoids a
-      # full re-solve/reconfigure before the agent's first build.
+      # dist-newstyle is the only thing left worth caching: it keeps the solved
+      # plan, so the first build skips a full re-solve/reconfigure (#25).
+      # The store, the package index and the toolchain come from the image; the
+      # old "~/.cabal/store" path here resolved to /github/home/.cabal inside
+      # the container job, restored nothing and saved a 0MB entry under a real
+      # key, whose next run then skipped `cabal update` and had no index at all.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: cabal-cache
         with:
-          path: |
-            ~/.cabal/store
-            ~/.cabal/packages
-            dist-newstyle
+          path: dist-newstyle
           key: ${{ steps.cache.outputs.version }}
           restore-keys: |
-            ${{ runner.os }}-ghc9.14.1-
-
-      # Pinned index-state makes the cached index sufficient; fetch a
-      # fresh one only on a cache miss. A truncated Hackage index is a
-      # CDN hiccup, not a build failure: fall back to the cached index.
-      - name: Update the package index
-        if: steps.cabal-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          cabal update \
-            || echo "::warning::cabal update failed; using cached index"
+            ${{ runner.os }}-ghc9.14.1-i${{ env.AGENT_IMAGE_TAG }}-
 
       # Label name and dispatch input become env here, never interpolated into
       # the shell, and are turned into the one optional flag the runner takes.
