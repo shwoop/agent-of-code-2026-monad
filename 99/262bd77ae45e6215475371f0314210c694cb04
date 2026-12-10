@@ -1,0 +1,25 @@
+.github/workflows/agent.yml
+  s_d50a8e3ae42919::t_ba07b2300ca240 118-120,122-123
+  s_d50a8e3ae42919::t_0332ec195645f0 121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "99262bd77ae45e6215475371f0314210c694cb04",
+  "prompts": {},
+  "humans": {
+    "h_a9001a9d9110ca": {
+      "author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_d50a8e3ae42919": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a26155-8f77-7448-ad36-006432a654a3",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "shwoop <monkey.mambo.al.ferguson@gmail.com>"
+    }
+  }
+}
