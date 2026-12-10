@@ -1,17 +1,18 @@
 -- | Day 04: Perilous Pier.
 --
--- Part 1: for each barcode, try instruction lengths 1..n in increasing order; length p works
--- iff each residue class modulo p contains at most one distinct known colour, because repetition
--- forces every position in a class to take the class's single colour. Sum the first working p.
--- Checking one p is one pass over the line, so O(n^2) time per barcode and O(n) space.
+-- Part 1: for each barcode, try instruction lengths 1..n; a length p works iff every residue
+-- class modulo p has at most one distinct known colour. Each test stops at the first conflict,
+-- so this is O(n^2) time and O(n) space per barcode in the worst case.
+-- Part 2: remove the newlines and run the same test on the whole barcode, giving O(N^2) time and
+-- O(N) space worst case; early exit keeps typical inputs fast.
 module Aoc.Days.Day04
   ( day
   ) where
 
 import Aoc.Day (Answer, Day (..))
 import Aoc.Input (lines')
-import Data.Map.Strict (Map)
-import qualified Data.Map.Strict as Map
+import Data.IntMap.Strict (IntMap)
+import qualified Data.IntMap.Strict as IntMap
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -22,7 +23,9 @@ part1 :: Text -> Answer
 part1 input = show (sum (map (minInstructions . T.unpack) (lines' input)))
 
 part2 :: Text -> Answer
-part2 _input = "TODO"
+part2 input = show (minInstructions (T.unpack (T.filter isNotNewline input)))
+  where
+    isNotNewline c = c /= '\n' && c /= '\r'
 
 -- | Smallest instruction length whose repetition can produce the barcode.
 --
@@ -34,12 +37,12 @@ minInstructions barcode =
     (p : _) -> fromIntegral p
     [] -> fromIntegral (length barcode)
   where
-    works p = go Map.empty (zip [0 ..] barcode)
+    works p = go IntMap.empty (zip [0 ..] barcode)
       where
-        go :: Map Integer Char -> [(Integer, Char)] -> Bool
+        go :: IntMap Char -> [(Int, Char)] -> Bool
         go _ [] = True
         go seen ((i, c) : rest)
           | c == '?' = go seen rest
-          | otherwise = case Map.lookup (i `mod` fromIntegral p) seen of
-              Nothing -> go (Map.insert (i `mod` fromIntegral p) c seen) rest
+          | otherwise = case IntMap.lookup (i `rem` p) seen of
+              Nothing -> go (IntMap.insert (i `rem` p) c seen) rest
               Just c' -> c' == c && go seen rest
