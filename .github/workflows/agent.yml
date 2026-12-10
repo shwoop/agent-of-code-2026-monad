@@ -115,7 +115,12 @@ jobs:
           probe=$(mktemp -d)
           cp ./*.cabal cabal.project "$probe/"
           deps=(build --only-dependencies all --enable-tests --dry-run)
-          plan=$(cd "$probe" && cabal "${deps[@]}" 2>&1)
+          if ! plan=$(cd "$probe" && cabal "${deps[@]}" 2>&1); then
+            rm -rf "$probe"
+            printf '%s\n' "$plan"
+            echo '::error::pinned plan does not resolve against the image index'
+            exit 1
+          fi
           rm -rf "$probe"
           printf '%s\n' "$plan" | tail -n 5
           case "$plan" in
