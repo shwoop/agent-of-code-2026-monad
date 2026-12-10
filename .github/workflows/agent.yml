@@ -169,7 +169,12 @@ jobs:
       # old "~/.cabal/store" path here resolved to /github/home/.cabal inside
       # the container job, restored nothing and saved a 0MB entry under a real
       # key, whose next run then skipped `cabal update` and had no index at all.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      #
+      # restore/save are split for the same reason: a 0MB entry under a real key
+      # is immutable, so a run that never built (a --stage-max probe) would
+      # suppress this cache for that key forever. Save only once a plan exists.
+      # actions/cache v6.1.0 (restore half; the save half is after Solve).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: cabal-cache
         with:
           path: dist-newstyle
@@ -238,6 +243,15 @@ jobs:
           # shellcheck disable=SC2086  # AGENT_ARGS: one flag or empty
           bash ./scripts/agent-run.sh "$ISSUE" ci \
             --stage-max "$STAGE_MAX" $AGENT_ARGS
+
+      # Save the plan cache only if the run actually produced one. A 0MB entry
+      # under a real key is immutable and would suppress this cache for that key
+      # for good; the run that saved one is exactly the run that did not build.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: always() && hashFiles('dist-newstyle/cache/plan.json') != ''
+        with:
+          path: dist-newstyle
+          key: ${{ steps.cache.outputs.version }}
 
       # actions/upload-artifact v7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
