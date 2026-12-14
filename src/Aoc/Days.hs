@@ -13,6 +13,7 @@ import qualified Aoc.Days.Day01 as Day01
 import qualified Aoc.Days.Day02 as Day02
 import qualified Aoc.Days.Day03 as Day03
 import qualified Aoc.Days.Day04 as Day04
+import qualified Aoc.Days.Day05 as Day05
 
 import qualified Data.Map.Strict as Map
 
@@ -24,6 +25,7 @@ allDays = Map.fromList [(dayNumber d, d) | d <- days]
       , Day02.day
       , Day03.day
       , Day04.day
+      , Day05.day
       ]
 
 lookupDay :: Int -> Maybe Day
