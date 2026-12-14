@@ -34,6 +34,8 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+  # Pull the prebuilt agent container image (ghcr.io/shwoop/aoc-agent, #26).
+  packages: read
 
 # One run per issue. Cancel is off: a half-finished run that lost its lock is
 # worse than one that runs to completion. GitHub keeps at most one running and
@@ -54,6 +56,26 @@ jobs:
        (contains(github.event.issue.labels.*.name, 'aoc:ready') ||
         contains(github.event.issue.labels.*.name, 'aoc:changes-requested')))
     runs-on: ubuntu-latest
+    # Must match AOC_IMAGE_TAG in infra/Dockerfile; the Verify step below fails
+    # in seconds if the two drift (env is not available in `container.image`, so
+    # the tag is a literal in both places and asserted at run time).
+    env:
+      AGENT_IMAGE_TAG: '2'
+    # Container jobs default to `sh` (dash here: no pipefail). The runner
+    # script sets `pipefail`, so every run step must be bash (#26 fix).
+    defaults:
+      run:
+        shell: bash
+    # Prebuilt toolchain image (#26): GHC/cabal, Node + pi (with the
+    # Langfuse plugin pre-installed), age, git-ai, gh, python3, and a warm
+    # Cabal store/index, all at HOME-independent paths (/opt/cabal,
+    # /opt/pi-agent) because a container job's HOME is /github/home.
+    # Pinned tag: rebuild via image.yml deliberately, then bump this tag.
+    container:
+      image: ghcr.io/shwoop/aoc-agent:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 45
     steps:
       # The PAT, not GITHUB_TOKEN: pull requests opened with the default token
@@ -66,84 +88,99 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # haskell-actions/setup v2.8.6
-      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
-        id: setup
-        with:
-          ghc-version: '9.14.1'
-          cabal-version: '3.16.1.0'
-          # Index comes from the cache below (plan pinned by index-state
-          # in cabal.project); setup's own `cabal update` ran before the
-          # cache restore and cost up to ~30s here. See ci.yml (#25).
-          cabal-update: 'false'
+      # Steps run as the container's root user, but the workspace mount is
+      # runner-owned: git refuses it as dubious ownership (stage 0 dies on
+      # `git rev-parse`). Marking the workspace safe is the container-job
+      # standard fix; the PAT is not persisted, so this is not a token leak.
+      - name: Mark workspace safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # Node is only needed for the pi CLI itself.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-
-      # age encrypts answers before commit; a public key cannot leak.
-      - name: Install age
+      # A container job runs with HOME=/github/home, so anything the image
+      # installed under /root is reachable only through an explicit path, and
+      # a silent miss costs the whole warm store (a fresh cabal config means
+      # every dependency is rebuilt on the first `cabal test`). Assert the
+      # paths here: seconds, instead of discovering it in a 45 minute run.
+      - name: Verify warm toolchain
         run: |
           set -euo pipefail
-          command -v age >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq age
+          if [ "${AOC_IMAGE_TAG:-}" != "$AGENT_IMAGE_TAG" ]; then
+            echo "image aoc-agent:${AOC_IMAGE_TAG:-none} != $AGENT_IMAGE_TAG"
+            echo "bump AOC_IMAGE_TAG in infra/Dockerfile and here together"
+            exit 1
+          fi
+          cabal path
+          # Resolve the pinned plan in a throwaway dir: "Up to date" means the
+          # store covers it, i.e. the agent's first build only compiles this
+          # repo. Kept out of the checkout so dist-newstyle stays pristine.
+          probe=$(mktemp -d)
+          cp ./*.cabal cabal.project "$probe/"
+          deps=(build --only-dependencies all --enable-tests --dry-run)
+          if ! plan=$(cd "$probe" && cabal "${deps[@]}" 2>&1); then
+            rm -rf "$probe"
+            printf '%s\n' "$plan"
+            echo '::error::pinned plan does not resolve against the image index'
+            exit 1
+          fi
+          rm -rf "$probe"
+          printf '%s\n' "$plan" | tail -n 5
+          case "$plan" in
+            *'Up to date'*) echo 'warm store: covers the pinned plan' ;;
+            *) echo '::warning::store not warm; first build will be slow' ;;
+          esac
+          # The plugin is seeded into the hermetic agent dir from here; if it is
+          # missing, the run pays a per-run `pi install` or loses tracing.
+          pi list | grep -q 'pi-observability-plugin' || {
+            dir=${PI_CODING_AGENT_DIR:-<unset>}
+            echo "pre-installed plugin missing from $dir"
+            exit 1
           }
-          age --version
 
-      - name: Install pi
+      # git-ai's binary ships in the image, but its hooks are per-workspace,
+      # so installing them stays a step. Best-effort, as before: attribution
+      # is useful, a missing hook must not fail a run. The image path is
+      # absolute because $HOME is /github/home here, not the build-time /root.
+      - name: Install git-ai hooks
         run: |
-          set -euo pipefail
-          npm install -g --ignore-scripts \
-            @earendil-works/pi-coding-agent@1.8.0
-          pi --version
+          /root/.git-ai/bin/git-ai install-hooks \
+            || git-ai install-hooks || true
 
-      # AI-authorship attribution. The installer path is the one
-      # `git-ai ci github install` puts in the generated Git AI workflow, so
-      # the two cannot drift. Hooks are best-effort: attribution is useful, but
-      # a missing hook must not fail a run.
-      - name: Install git-ai
-        run: |
-          set -euo pipefail
-          curl -fsSL https://usegitai.com/install.sh | bash
-          echo "$HOME/.git-ai/bin" >> "$GITHUB_PATH"
-          "$HOME/.git-ai/bin/git-ai" install-hooks || true
-          "$HOME/.git-ai/bin/git-ai" --version
-
+      # GHC version and store are pinned by the container image
+      # (infra/Dockerfile), so GHC is a literal here instead of a setup-step
+      # output, and the tag is in the key: a new image is a new store.
+      # RUNNER_OS is set explicitly: inside a container the runner's own env is
+      # not something to discover by accident.
       - name: Compute cache key
         id: cache
         env:
-          GHC_VERSION: ${{ steps.setup.outputs.ghc-version }}
+          GHC_VERSION: '9.14.1'
+          RUNNER_OS: ${{ runner.os }}
         run: |
           set -euo pipefail
           src=$(cat $(find . -name '*.cabal' -o -name cabal.project | sort))
           plan=$(printf '%s' "$src" | sha256sum | cut -c1-16)
-          echo "version=$RUNNER_OS-ghc$GHC_VERSION-$plan-v2" >> "$GITHUB_OUTPUT"
+          # -v3: dist-newstyle only. The store and index now ship in the image,
+          # so caching ~/.cabal here was dead weight -- see the cache step.
+          key="$RUNNER_OS-ghc$GHC_VERSION-i$AGENT_IMAGE_TAG-$plan-v3"
+          echo "version=$key" >> "$GITHUB_OUTPUT"
 
-      # Store + package index + dist-newstyle, matching ci.yml (#25):
-      # with the pinned plan, dist-newstyle reuse is stable and avoids a
-      # full re-solve/reconfigure before the agent's first build.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # dist-newstyle is the only thing left worth caching: it keeps the solved
+      # plan, so the first build skips a full re-solve/reconfigure (#25).
+      # The store, the package index and the toolchain come from the image; the
+      # old "~/.cabal/store" path here resolved to /github/home/.cabal inside
+      # the container job, restored nothing and saved a 0MB entry under a real
+      # key, whose next run then skipped `cabal update` and had no index at all.
+      #
+      # restore/save are split for the same reason: a 0MB entry under a real key
+      # is immutable, so a run that never built (a --stage-max probe) would
+      # suppress this cache for that key forever. Save only once a plan exists.
+      # actions/cache v6.1.0 (restore half; the save half is after Solve).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: cabal-cache
         with:
-          path: |
-            ~/.cabal/store
-            ~/.cabal/packages
-            dist-newstyle
+          path: dist-newstyle
           key: ${{ steps.cache.outputs.version }}
           restore-keys: |
-            ${{ runner.os }}-ghc${{ steps.setup.outputs.ghc-version }}-
-
-      # Pinned index-state makes the cached index sufficient; fetch a
-      # fresh one only on a cache miss. A truncated Hackage index is a
-      # CDN hiccup, not a build failure: fall back to the cached index.
-      - name: Update the package index
-        if: steps.cabal-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          cabal update \
-            || echo "::warning::cabal update failed; using cached index"
+            ${{ runner.os }}-ghc9.14.1-i${{ env.AGENT_IMAGE_TAG }}-
 
       # Label name and dispatch input become env here, never interpolated into
       # the shell, and are turned into the one optional flag the runner takes.
@@ -194,7 +231,10 @@ jobs:
           LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
           LANGFUSE_TRACING_ENVIRONMENT: ci
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-          AOC_WORK_ROOT: ${{ runner.temp }}/aoc
+          # Container-local work root (the script's own default):
+          # runner.temp is a host path and not reliably the same path
+          # inside the job container. Matches the artifact paths below.
+          AOC_WORK_ROOT: /tmp/aoc
           AOC_PUSH_TOKEN: ${{ secrets.AOC_BOT_TOKEN }}
           # A repository *variable*, not a secret: it is a public key.
           AOC_ANSWER_RECIPIENT: ${{ vars.AOC_ANSWER_RECIPIENT }}
@@ -204,16 +244,25 @@ jobs:
           bash ./scripts/agent-run.sh "$ISSUE" ci \
             --stage-max "$STAGE_MAX" $AGENT_ARGS
 
+      # Save the plan cache only if the run actually produced one. A 0MB entry
+      # under a real key is immutable and would suppress this cache for that key
+      # for good; the run that saved one is exactly the run that did not build.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: always() && hashFiles('dist-newstyle/cache/plan.json') != ''
+        with:
+          path: dist-newstyle
+          key: ${{ steps.cache.outputs.version }}
+
       # actions/upload-artifact v7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: |
-            ${{ runner.temp }}/aoc/*/run.log
-            ${{ runner.temp }}/aoc/*/pi-events.jsonl
-            ${{ runner.temp }}/aoc/*/brief.md
-            ${{ runner.temp }}/aoc/*/feedback.md
-            ${{ runner.temp }}/aoc/*/pr-body.md
+            /tmp/aoc/*/run.log
+            /tmp/aoc/*/pi-events.jsonl
+            /tmp/aoc/*/brief.md
+            /tmp/aoc/*/feedback.md
+            /tmp/aoc/*/pr-body.md
           if-no-files-found: warn
           retention-days: 30
