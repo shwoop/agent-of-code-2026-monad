@@ -105,9 +105,13 @@ Be clear about what is and is not contained, because the agent runs `bash`:
 
 - **The agent has a shell in the checkout** during stage 6, with network access. It can therefore read
   the environment of the step, which includes the provider key. The mitigations are structural rather
-  than technical: the repository is private, the only untrusted-ish input is the issue body that the
-  owner writes, and the tool allowlist (`read,bash,edit,write,grep,find,ls`) keeps web and MCP tools
-  out of its declared surface. A container image exists (`infra/Dockerfile`) to add a real boundary.
+  than technical: the repository is public, but nothing a stranger can do starts this job — a label or
+  a dispatch needs write access, and no fork pull request reaches it; the only untrusted-ish input is
+  the issue body that the owner writes, and the tool allowlist (`read,bash,edit,write,grep,find,ls`)
+  keeps web and MCP tools out of its declared surface. The container image (`infra/Dockerfile`) is the
+  real boundary, which is also why the job keeps it on the self-hosted runner: that box is on a home
+  network, not an ephemeral VM. `ci.yml` stays on GitHub-hosted runners precisely because its
+  `pull_request` trigger *is* fork-reachable.
 - **The token is per command, never stored.** Checkout uses `persist-credentials: false`, so no
   credentials sit in `.git/config` while the agent has a shell. In CI every fetch and push carries the
   PAT in a one-shot URL built into `REMOTE_URL` from `AOC_PUSH_TOKEN`. A URL is not a remote with

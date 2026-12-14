@@ -55,7 +55,18 @@ jobs:
        startsWith(github.event.label.name, 'model:') &&
        (contains(github.event.issue.labels.*.name, 'aoc:ready') ||
         contains(github.event.issue.labels.*.name, 'aoc:changes-requested')))
-    runs-on: ubuntu-latest
+    # Self-hosted (#34): one Linux x86_64 box with Docker, registered with the
+    # extra label `aoc-agent` (docs/GITHUB_SETUP.md, step 8). Not
+    # [self-hosted, linux, x64]: a host migration would then sit in `Queued`
+    # forever on a missing label instead of picking the job up. `self-hosted`
+    # alone would also match any runner the account ever adds.
+    #
+    # The other three workflows stay on GitHub-hosted runners, and ci.yml has
+    # to: its `pull_request` trigger is fork-reachable on a public repository,
+    # so a hosted VM is the boundary, not a convenience. This job is instead
+    # only reachable by a label or a dispatch, both of which need write access,
+    # and it keeps its container below for the same reason.
+    runs-on: [self-hosted, aoc-agent]
     # Must match AOC_IMAGE_TAG in infra/Dockerfile; the Verify step below fails
     # in seconds if the two drift (env is not available in `container.image`, so
     # the tag is a literal in both places and asserted at run time).

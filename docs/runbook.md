@@ -21,6 +21,26 @@ when the token was removed from `.git/config` but the fetch was left pointing at
 Check, in order: `AOC_PUSH_TOKEN` is set (without it the workflows fall back to `github.token`, which
 cannot push a branch); `GITHUB_REPOSITORY` is set; the PAT still has contents write. Then requeue.
 
+## The run never started: the job sits in `Queued`
+
+The agent job runs on the self-hosted runner (`docs/GITHUB_SETUP.md`, step 8), not on a hosted VM, so a
+queued job means the runner is offline or has lost its `aoc-agent` label. Nothing is commented on the
+issue and no artifact appears — `Queued` on the run page is the only signal, and it is not a failure.
+
+```bash
+gh api repos/:owner/:repo/actions/runners -q '.runners[]|[.name,.status,.busy]|@tsv'
+```
+
+`online` with `busy=true` and no visible run is a previous container still going (`docker ps` on the
+host). `offline` is the runner service: `cd ~/actions-runner-aoc && sudo ./svc.sh status`, then
+`sudo ./svc.sh start`. `online` with `busy=false` and the job still queued means it is behind another
+issue's run, which is expected with one runner instance. Once the runner is back:
+
+```bash
+scripts/requeue-issue.sh <N>
+gh issue edit <N> --add-label aoc:ready
+```
+
 ## The run hung or timed out
 
 You will see: `FAILED: pi timed out after 25m`, or the job killed at 45 minutes.
