@@ -1,0 +1,6 @@
+# Labels this repository registers on its own runners, so actionlint does not
+# report `runs-on: [self-hosted, aoc-agent]` as an unknown label. Keep in step
+# with the `--labels` argument in docs/GITHUB_SETUP.md step 8.
+self-hosted-runner:
+  labels:
+    - aoc-agent
