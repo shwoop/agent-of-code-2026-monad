@@ -1,0 +1,16 @@
+answers/day06-part2.age
+  h_b23a6a8439c0dd 1-5
+src/Aoc/Days/Day06.hs
+  h_b23a6a8439c0dd 4-7,14,29-30,35-43,84-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5f74c36691026dea66decb38b229d78bcee7adc5",
+  "prompts": {},
+  "humans": {
+    "h_b23a6a8439c0dd": {
+      "author": "unknown"
+    }
+  }
+}
