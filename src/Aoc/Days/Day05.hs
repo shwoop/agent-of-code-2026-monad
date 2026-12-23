@@ -1,11 +1,9 @@
 -- | Day 05: Rhythmic Factory.
 --
--- Part 1: parse the button list, then breadth-first search the microwave's display value from 0,
--- expanding at most three presses deep and summing every distinct value reached at any depth.
--- Each press is a total 'Integer' transform, so the search tree stays small: at most B^3 distinct
--- values for B buttons, each press O(len) in the number of displayed digits -- O(B^3 * len) time,
--- O(B^3) space in total.
--- Part 2: not published yet; left as "TODO".
+-- Part 1 breadth-first searches display values from zero through three presses and sums each
+-- distinct value once. Part 2 searches the whole finite graph, rejecting results above 9999.
+-- With B buttons, part 1 takes O(B^3 log V) time and O(B^3) space; part 2 takes
+-- O(10000 B log 10000) time and O(10000) space in the worst case.
 module Aoc.Days.Day05
   ( day
   ) where
@@ -32,23 +30,44 @@ data Button
   | Backspace
 
 part1 :: Text -> Answer
-part1 input = show (Set.foldr (+) 0 (reachable 3 buttons))
+part1 input = show (sumValues (reachable (Just 3) Nothing buttons))
   where
     buttons = mapMaybe parseButton (T.words input)
 
 part2 :: Text -> Answer
-part2 _input = "TODO"
-
--- | Every display value reachable from 0 by at most @depth@ button presses.
-reachable :: Int -> [Button] -> Set Integer
-reachable depth buttons = go depth (Set.singleton 0) (Set.singleton 0)
+part2 input = show (sumValues (reachable Nothing (Just 9999) buttons))
   where
-    go 0 _ acc = acc
-    go remaining seen acc = go (remaining - 1) fresh acc'
+    buttons = mapMaybe parseButton (T.words input)
+
+sumValues :: Set Integer -> Integer
+sumValues = Set.foldr (+) 0
+
+-- | Every display value reachable within the optional depth and display-value limits.
+-- A 'Nothing' depth means unbounded; a 'Nothing' value limit means no four-digit cap.
+reachable :: Maybe Int -> Maybe Integer -> [Button] -> Set Integer
+reachable maxDepth maxValue buttons = go maxDepth (Set.singleton 0) (Set.singleton 0)
+  where
+    go remaining frontier acc
+      | maybe False (<= 0) remaining = acc
+      | Set.null fresh = acc'
+      | otherwise = go (fmap (\n -> n - 1) remaining) fresh acc'
       where
-        frontier = foldl (\cs b -> Set.union cs (Set.map (apply b) seen)) Set.empty buttons
-        acc' = Set.union acc frontier
-        fresh = Set.difference frontier acc
+        next =
+          Set.fromList
+            [ step maxValue button value
+            | button <- buttons
+            , value <- Set.toList frontier
+            ]
+        acc' = Set.union acc next
+        fresh = Set.difference next acc
+
+-- | Apply a button, leaving the value unchanged if it would violate the display limit.
+step :: Maybe Integer -> Button -> Integer -> Integer
+step maxValue button value =
+  let result = apply button value
+  in case maxValue of
+       Just limit | result < 0 || result > limit -> value
+       _ -> result
 
 -- | Press one button on the displayed value.
 apply :: Button -> Integer -> Integer
@@ -84,10 +103,10 @@ parseButton :: Text -> Maybe Button
 parseButton raw
   | inner == "oct" = Just Octal
   | inner == "bksp" = Just Backspace
-  | Just v <- T.stripPrefix "*" inner, Just n <- readInteger v = Just (Multiply n)
-  | Just v <- T.stripPrefix "/" inner, Just n <- readInteger v = Just (Divide n)
+  | Just v <- T.stripPrefix "*" inner, Just n <- readInteger v, n >= 0 = Just (Multiply n)
+  | Just v <- T.stripPrefix "/" inner, Just n <- readInteger v, n >= 0 = Just (Divide n)
   | Just btn <- replaceButton inner = Just btn
-  | Just n <- readInteger inner = Just (Append n)
+  | Just n <- readInteger inner, n >= 0 = Just (Append n)
   | otherwise = Nothing
   where
     inner = stripBrackets (T.strip raw)
