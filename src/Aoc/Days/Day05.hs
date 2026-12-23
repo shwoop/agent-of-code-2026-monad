@@ -1,11 +1,9 @@
 -- | Day 05: Rhythmic Factory.
 --
--- Part 1: parse the button list, then breadth-first search the microwave's display value from 0,
--- expanding at most three presses deep and summing every distinct value reached at any depth.
--- Each press is a total 'Integer' transform, so the search tree stays small: at most B^3 distinct
--- values for B buttons, each press O(len) in the number of displayed digits -- O(B^3 * len) time,
--- O(B^3) space in total.
--- Part 2: not published yet; left as "TODO".
+-- Part 1: breadth-first search from 0 through at most three presses, summing distinct values;
+-- there are at most @B^3@ states, with each transform proportional to the displayed digit count.
+-- Part 2: take the finite closure under capped transitions, retaining only values from 0 to 9999;
+-- this takes @O(10000 * B * d * log 10000)@ time and @O(10000)@ space, where @d@ is digits.
 module Aoc.Days.Day05
   ( day
   ) where
@@ -37,7 +35,28 @@ part1 input = show (Set.foldr (+) 0 (reachable 3 buttons))
     buttons = mapMaybe parseButton (T.words input)
 
 part2 :: Text -> Answer
-part2 _input = "TODO"
+part2 input = show (Set.foldr (+) 0 (reachableAll buttons))
+  where
+    buttons = mapMaybe parseButton (T.words input)
+
+-- | Every display value reachable without exceeding the four-digit display limit.
+reachableAll :: [Button] -> Set Integer
+reachableAll buttons = go (Set.singleton 0) (Set.singleton 0)
+  where
+    go seen pending = case Set.minView pending of
+      Nothing -> seen
+      Just (value, rest) ->
+        let next = Set.fromList [applyCapped button value | button <- buttons]
+            fresh = Set.difference next seen
+        in go (Set.union seen fresh) (Set.union rest fresh)
+
+-- | Apply a button, leaving the value unchanged if the result would not fit on the screen.
+applyCapped :: Button -> Integer -> Integer
+applyCapped button value
+  | result >= 0 && result <= 9999 = result
+  | otherwise = value
+  where
+    result = apply button value
 
 -- | Every display value reachable from 0 by at most @depth@ button presses.
 reachable :: Int -> [Button] -> Set Integer
